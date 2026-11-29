@@ -1,4 +1,5 @@
 export const HOUSES = ['Gryffindor', 'Slytherin', 'Ravenclaw', 'Hufflepuff'];
+export const DEFAULT_GAMES_PER_TEAM = 10;
 
 export function snakeTeam(pick, teamCount) {
   if (teamCount < 1) return null;

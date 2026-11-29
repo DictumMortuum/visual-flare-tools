@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HOUSES, snakeTeam, nominatedGames, draftGame } from './fantasyDraft.js';
+import { HOUSES, DEFAULT_GAMES_PER_TEAM, snakeTeam, nominatedGames, draftGame } from './fantasyDraft.js';
+
+test('Draft defaults to ten games per team and stops at that limit', () => {
+  assert.equal(DEFAULT_GAMES_PER_TEAM, 10);
+  const games = Array.from({ length: 41 }, (_, i) => ({ id: i + 1 }));
+  let picks = [];
+  for (const game of games) picks = draftGame(picks, games, game.id, 4, DEFAULT_GAMES_PER_TEAM);
+  assert.equal(picks.length, 40);
+  for (let team = 0; team < 4; team++) assert.equal(picks.filter(p => p.team === team).length, 10);
+});
 
 test('Four initial teams use the Harry Potter houses', () => {
   assert.deepEqual(HOUSES, ['Gryffindor', 'Slytherin', 'Ravenclaw', 'Hufflepuff']);

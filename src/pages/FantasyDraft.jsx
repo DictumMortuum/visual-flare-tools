@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { UserContext } from '@/context';
 import { getNominations } from '@/api/eurovisionService';
-import { HOUSES, snakeTeam, nominatedGames, draftGame } from '@/lib/fantasyDraft';
+import { HOUSES, DEFAULT_GAMES_PER_TEAM, snakeTeam, nominatedGames, draftGame } from '@/lib/fantasyDraft';
 
 const HOUSE_ICONS = [Flame, Leaf, Feather, Shield];
 const CATEGORY_NAMES = { partyGame: 'Party', midWeight: 'Μεσαίου βάρους', heavyWeight: 'Βαριά' };
@@ -18,7 +18,7 @@ export default function FantasyDraft() {
   const [year, setYear] = useState(requestedYear >= 2025 && requestedYear <= CURRENT_YEAR ? requestedYear : CURRENT_YEAR);
   const { state: { user } } = useContext(UserContext);
   const [teams, setTeams] = useState(HOUSES.map((name, house) => ({ id: house, name, house })));
-  const [rounds, setRounds] = useState(3);
+  const [rounds, setRounds] = useState(DEFAULT_GAMES_PER_TEAM);
   const [started, setStarted] = useState(false);
   const [picks, setPicks] = useState([]);
   const [search, setSearch] = useState('');
