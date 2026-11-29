@@ -15,6 +15,7 @@ import { TableRouter } from "@/components/tools/boardgame/BoardGameTables";
 import EurovisionLeaderboard from "./pages/EurovisionLeaderboard.jsx";
 import HistoricLeaderboard from "./pages/HistoricEurovisionLeaderboard.jsx";
 import EventGallery from "./pages/EventGallery.jsx";
+import FantasyDraft from "./pages/FantasyDraft.jsx";
 import { UserProvider } from './context';
 
 const queryClient = new QueryClient({
@@ -36,6 +37,7 @@ const App = () => (
                 <Route path="/" element={<Index />} />
                 <Route path="/about" element={<About />} />
                 <Route path="/tools/:id" element={<ToolPage />} />
+                <Route path="/eurovision/fantasy-draft" element={<FantasyDraft />} />
                 <Route path="/wishlist/:email" element={<WishlistRouter />} />
                 <Route path="/table/:id" element={<TableRouter />} />
                 <Route path="/login" element={<Login />} />

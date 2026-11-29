@@ -10,6 +10,7 @@ export default {
 		"./src/**/*.{js,jsx,tsx}",
 	],
 	prefix: "",
+	safelist: ['house-0', 'house-1', 'house-2', 'house-3'],
 	theme: {
 		container: {
 			center: true,
