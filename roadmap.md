@@ -7,3 +7,4 @@
 - [x] Add PNG export (titles instead of covers restricted by BGG), test ranking rules and verify desktop/mobile flows.- [ ] Cut duplicate/focus-triggered backend requests (broken pipes) on Eurovision.
 - [x] Make configuration load instantly from a local cache.
 - [x] Add the Eurovision house-themed fantasy draft and verify snake order, unique picks, and mobile layout.
+- [x] Remove the nomination-based games-per-team cap, add descending game sorting, and preserve/reset browser draft progress.

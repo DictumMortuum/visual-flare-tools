@@ -1,6 +1,43 @@
 export const HOUSES = ['Gryffindor', 'Slytherin', 'Ravenclaw', 'Hufflepuff'];
 export const DEFAULT_GAMES_PER_TEAM = 10;
 
+export function normalizeDraftRounds(value) {
+  const rounds = Number(value);
+  return Number.isFinite(rounds) ? Math.max(1, Math.floor(rounds)) : DEFAULT_GAMES_PER_TEAM;
+}
+
+export function sortDraftGames(games, field = 'weight') {
+  const fields = {
+    weight: ['bgg_weight', 'avg_weight', 'bgg_complexity', 'weight'],
+    rating: ['bgg_rating', 'bgg_average_rating', 'rating'],
+    year: ['year'],
+  };
+  const value = game => {
+    for (const key of fields[field] || fields.weight) {
+      const number = Number(game[key]);
+      if (Number.isFinite(number) && number > 0) return number;
+    }
+    return 0;
+  };
+  return [...games].sort((a, b) => value(b) - value(a) || a.name.localeCompare(b.name));
+}
+
+export function restoreDraftState(raw) {
+  try {
+    const state = JSON.parse(raw);
+    if (!state || !Array.isArray(state.teams) || state.teams.length < 2 ||
+      state.teams.some(t => !t || !['string', 'number'].includes(typeof t.id) || typeof t.name !== 'string' || !Number.isInteger(t.house) || t.house < 0 || t.house > 3) ||
+      new Set(state.teams.map(t => t.id)).size !== state.teams.length ||
+      !Number.isInteger(state.rounds) || state.rounds < 1 || typeof state.started !== 'boolean' ||
+      !Array.isArray(state.picks) || state.picks.length > state.teams.length * state.rounds ||
+      state.picks.some((p, index) => !p || !Number.isInteger(p.id) || p.id <= 0 || p.team !== snakeTeam(index, state.teams.length)) ||
+      new Set(state.picks.map(p => p.id)).size !== state.picks.length || (!state.started && state.picks.length)) return null;
+    return state;
+  } catch {
+    return null;
+  }
+}
+
 export function snakeTeam(pick, teamCount) {
   if (teamCount < 1) return null;
   const round = Math.floor(pick / teamCount);

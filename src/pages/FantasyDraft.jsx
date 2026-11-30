@@ -1,41 +1,74 @@
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowUp, ArrowDown, Plus, X, Shield, Crown, Feather, Flame, Leaf, Search, WandSparkles, Check, Loader2 } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ArrowDown, Plus, X, Shield, Crown, Feather, Flame, Leaf, Search, WandSparkles, Check, Loader2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { UserContext } from '@/context';
 import { getNominations } from '@/api/eurovisionService';
-import { HOUSES, DEFAULT_GAMES_PER_TEAM, snakeTeam, nominatedGames, draftGame } from '@/lib/fantasyDraft';
+import { HOUSES, DEFAULT_GAMES_PER_TEAM, snakeTeam, nominatedGames, draftGame, normalizeDraftRounds, sortDraftGames, restoreDraftState } from '@/lib/fantasyDraft';
 
 const HOUSE_ICONS = [Flame, Leaf, Feather, Shield];
 const CATEGORY_NAMES = { partyGame: 'Party', midWeight: 'Μεσαίου βάρους', heavyWeight: 'Βαριά' };
 const CURRENT_YEAR = new Date().getFullYear();
+const initialTeams = () => HOUSES.map((name, house) => ({ id: house, name, house }));
+const storageKey = (userId, year) => `fantasy-draft:${userId}:${year}`;
+const loadDraft = (userId, year) => {
+  if (!userId) return null;
+  try { return restoreDraftState(localStorage.getItem(storageKey(userId, year))); } catch { return null; }
+};
 
 export default function FantasyDraft() {
   const [params] = useSearchParams();
   const requestedYear = Number(params.get('year'));
   const [year, setYear] = useState(requestedYear >= 2025 && requestedYear <= CURRENT_YEAR ? requestedYear : CURRENT_YEAR);
   const { state: { user } } = useContext(UserContext);
-  const [teams, setTeams] = useState(HOUSES.map((name, house) => ({ id: house, name, house })));
-  const [rounds, setRounds] = useState(DEFAULT_GAMES_PER_TEAM);
-  const [started, setStarted] = useState(false);
-  const [picks, setPicks] = useState([]);
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('all');
+  const [saved] = useState(() => loadDraft(user?.user_id, year));
+  const [teams, setTeams] = useState(saved?.teams || initialTeams);
+  const [rounds, setRounds] = useState(saved?.rounds || DEFAULT_GAMES_PER_TEAM);
+  const [started, setStarted] = useState(saved?.started || false);
+  const [picks, setPicks] = useState(saved?.picks || []);
+  const [search, setSearch] = useState(saved?.search || '');
+  const [category, setCategory] = useState(saved?.category || 'all');
+  const [sort, setSort] = useState(saved?.sort || 'year');
+  const [storageError, setStorageError] = useState(false);
+  const skipSave = useRef(false);
+  useEffect(() => {
+    if (!user?.user_id) return;
+    if (skipSave.current) { skipSave.current = false; return; }
+    try {
+      localStorage.setItem(storageKey(user.user_id, year), JSON.stringify({ teams, rounds, started, picks, search, category, sort }));
+      setStorageError(false);
+    } catch { setStorageError(true); }
+  }, [user?.user_id, year, teams, rounds, started, picks, search, category, sort]);
+  const applySaved = snapshot => {
+    setTeams(snapshot?.teams || initialTeams());
+    setRounds(snapshot?.rounds || DEFAULT_GAMES_PER_TEAM);
+    setStarted(snapshot?.started || false);
+    setPicks(snapshot?.picks || []);
+    setSearch(snapshot?.search || '');
+    setCategory(snapshot?.category || 'all');
+    setSort(snapshot?.sort || 'year');
+  };
+  const clearDraft = () => {
+    if (!window.confirm('Να διαγραφεί η αποθηκευμένη πρόοδος και να ξεκινήσει νέο draft;')) return;
+    try { localStorage.removeItem(storageKey(user.user_id, year)); setStorageError(false); } catch { setStorageError(true); }
+    skipSave.current = true;
+    applySaved(null);
+  };
   const { data = [], isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ['nominations', year], queryFn: () => getNominations(year), enabled: !!user?.user_id,
   });
   const games = useMemo(() => nominatedGames(data), [data]);
+  const hasWeight = games.some(g => Number(g.bgg_weight ?? g.avg_weight ?? g.bgg_complexity ?? g.weight) > 0);
+  const hasRating = games.some(g => Number(g.bgg_rating ?? g.bgg_average_rating ?? g.rating) > 0);
   const selectedIds = new Set(picks.map(p => p.id));
   const available = games.filter(g => !selectedIds.has(g.id));
-  const maxRounds = Math.floor(games.length / teams.length);
-  const effectiveRounds = Math.min(rounds, maxRounds);
-  const totalPicks = teams.length * effectiveRounds;
+  const totalPicks = teams.length * rounds;
   const complete = started && picks.length >= totalPicks;
   const currentTeam = snakeTeam(picks.length, teams.length);
   const active = teams[currentTeam];
-  const visibleGames = available.filter(g => g.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()) && (category === 'all' || g.category === category));
+  const visibleGames = sortDraftGames(available.filter(g => g.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()) && (category === 'all' || g.category === category)), sort);
   const reorder = (index, direction) => {
     const next = [...teams];
     const target = index + direction;
@@ -52,7 +85,7 @@ export default function FantasyDraft() {
         <Button asChild variant="ghost" size="sm"><Link to="/tools/eurovision-nomination"><ArrowLeft />Eurovision</Link></Button>
         <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between border-b pb-8">
           <div><div className="flex items-center gap-2 text-sm text-muted-foreground mb-3"><WandSparkles className="h-4 w-4" />EUROVISION · {year}</div><h1 className="font-serif text-4xl md:text-5xl">Fantasy Draft</h1><p className="text-muted-foreground mt-3">Το κύπελλο των τεσσάρων φατριών</p></div>
-          <div className="flex items-center gap-3"><span className="text-xs text-muted-foreground">Προσωρινή συνεδρία</span><select aria-label="Έτος Eurovision" value={year} disabled={started} onChange={e => setYear(Number(e.target.value))} className="h-10 rounded-md border bg-background px-3">{Array.from({ length: CURRENT_YEAR - 2024 }, (_, i) => CURRENT_YEAR - i).map(y => <option key={y}>{y}</option>)}</select></div>
+          <div className="flex flex-wrap items-center gap-3"><span className="text-xs text-muted-foreground">{storageError ? 'Η πρόοδος δεν αποθηκεύτηκε' : 'Αποθήκευση στον browser'}</span><select aria-label="Έτος Eurovision" value={year} disabled={started} onChange={e => { const nextYear = Number(e.target.value); applySaved(loadDraft(user.user_id, nextYear)); setYear(nextYear); }} className="h-10 rounded-md border bg-background px-3">{Array.from({ length: CURRENT_YEAR - 2024 }, (_, i) => CURRENT_YEAR - i).map(y => <option key={y}>{y}</option>)}</select><Button variant="outline" size="sm" onClick={clearDraft}><Trash2 />Καθαρισμός</Button></div>
         </header>
 
         {!started && <section className="space-y-5">
@@ -65,7 +98,7 @@ export default function FantasyDraft() {
               <div className="flex gap-1"><Button variant="ghost" size="icon" aria-label={`Μετακίνηση ${team.name} πάνω`} disabled={index === 0} onClick={() => reorder(index, -1)}><ArrowUp /></Button><Button variant="ghost" size="icon" aria-label={`Μετακίνηση ${team.name} κάτω`} disabled={index === teams.length - 1} onClick={() => reorder(index, 1)}><ArrowDown /></Button><Button variant="ghost" size="icon" className="ml-auto" aria-label={`Αφαίρεση ${team.name}`} disabled={teams.length <= 2} onClick={() => setTeams(teams.filter(t => t.id !== team.id))}><X /></Button></div>
             </div>;
           })}</div>
-          <div className="flex flex-wrap gap-4 items-end border-b pb-6"><label className="space-y-2 text-sm"><span className="block text-muted-foreground">Παιχνίδια ανά ομάδα</span><Input type="number" aria-label="Παιχνίδια ανά ομάδα" min={1} max={Math.max(1, maxRounds)} value={rounds} className="w-24" onChange={e => setRounds(Math.max(1, Math.floor(Number(e.target.value) || 1)))} /></label><Button onClick={() => { setRounds(effectiveRounds); setStarted(true); }} disabled={isPending || isError || effectiveRounds < 1 || teams.some(t => !t.name.trim())}><WandSparkles />Έναρξη draft</Button><span className="text-sm text-muted-foreground pb-2">{games.length} υποψήφια · {totalPicks} επιλογές</span></div>
+          <div className="flex flex-wrap gap-4 items-end border-b pb-6"><label className="space-y-2 text-sm"><span className="block text-muted-foreground">Παιχνίδια ανά ομάδα</span><Input type="number" aria-label="Παιχνίδια ανά ομάδα" min={1} value={rounds} className="w-24" onChange={e => setRounds(normalizeDraftRounds(e.target.value))} /></label><Button onClick={() => setStarted(true)} disabled={isPending || isError || games.length === 0 || teams.some(t => !t.name.trim())}><WandSparkles />Έναρξη draft</Button><span className="text-sm text-muted-foreground pb-2">{games.length} υποψήφια · {totalPicks} επιλογές</span>{!isPending && !isError && games.length < totalPicks && <span className="text-sm text-muted-foreground w-full">Οι υποψηφιότητες δεν επαρκούν για όλες τις επιλογές· ο αριθμός ανά ομάδα δεν μειώνεται.</span>}</div>
         </section>}
 
         {started && <>
@@ -82,7 +115,8 @@ export default function FantasyDraft() {
 
         {!complete && <section className="space-y-5">
           <div className="flex flex-wrap gap-4 justify-between items-center"><h2 className="font-serif text-2xl">Διαθέσιμα παιχνίδια <span className="text-sm font-sans text-muted-foreground">({available.length})</span></h2><div className="relative w-full sm:w-64"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="Αναζήτηση υποψηφίων" placeholder="Αναζήτηση παιχνιδιού…" value={search} onChange={e => setSearch(e.target.value)} className="pl-9" /></div></div>
-          <div className="flex flex-wrap gap-2">{Object.entries({ all: 'Όλα', ...CATEGORY_NAMES }).map(([key, title]) => <Button key={key} variant={category === key ? 'secondary' : 'ghost'} size="sm" aria-pressed={category === key} onClick={() => setCategory(key)}>{title}</Button>)}</div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap gap-2">{Object.entries({ all: 'Όλα', ...CATEGORY_NAMES }).map(([key, title]) => <Button key={key} variant={category === key ? 'secondary' : 'ghost'} size="sm" aria-pressed={category === key} onClick={() => setCategory(key)}>{title}</Button>)}</div><select aria-label="Ταξινόμηση παιχνιδιών" value={sort} onChange={e => setSort(e.target.value)} className="h-10 max-w-full rounded-md border bg-background px-3 text-sm"><option value="weight">Βάρος BGG ↓</option><option value="rating">Βαθμολογία BGG ↓</option><option value="year">Έτος κυκλοφορίας ↓</option></select></div>
+          {!isPending && ((sort === 'weight' && !hasWeight) || (sort === 'rating' && !hasRating)) && <p className="text-sm text-muted-foreground">{sort === 'weight' ? 'Το βάρος BGG' : 'Η βαθμολογία BGG'} δεν υπάρχει στα στοιχεία των υποψηφιοτήτων· τα παιχνίδια εμφανίζονται αλφαβητικά.</p>}
           {isPending ? <div className="py-12 flex justify-center gap-2 text-muted-foreground"><Loader2 className="animate-spin h-5 w-5" />Φόρτωση υποψηφιοτήτων…</div> : isError ? <div className="py-8 space-y-3"><p>Δεν φορτώθηκαν οι υποψηφιότητες.</p><Button variant="outline" disabled={isFetching} onClick={() => refetch()}>Δοκιμή ξανά</Button></div> : visibleGames.length === 0 ? <p className="py-10 text-muted-foreground">{games.length ? 'Δεν βρέθηκαν διαθέσιμα παιχνίδια.' : `Δεν υπάρχουν υποψηφιότητες για το ${year}.`}</p> : <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">{visibleGames.map(game => <article key={game.id} className="border rounded-lg overflow-hidden bg-card flex flex-col"><div className="aspect-square bg-muted flex items-center justify-center p-3">{game.square200 || game.image || game.thumbnail ? <img src={game.square200 || game.image || game.thumbnail} alt={game.name} loading="lazy" className="w-full h-full object-contain" onError={e => { e.currentTarget.hidden = true; }} /> : <Shield className="h-16 w-16 text-muted-foreground" />}</div><div className="p-3 flex flex-col flex-1 gap-2"><span className="text-xs text-muted-foreground">{CATEGORY_NAMES[game.category] || 'Eurovision'}</span><h3 className="text-sm font-semibold break-words flex-1">{game.name}</h3><Button size="sm" className="w-full" disabled={!started} aria-label={`Draft ${game.name}`} onClick={() => setPicks(previous => draftGame(previous, games, game.id, teams.length, rounds))}><Plus />Επιλογή</Button></div></article>)}</div>}
         </section>}
         {complete && <div className="flex items-center gap-3 border-t py-6 text-muted-foreground"><Check className="h-5 w-5" />{picks.length} παιχνίδια μοιράστηκαν σε {teams.length} ομάδες.</div>}

@@ -1,6 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HOUSES, DEFAULT_GAMES_PER_TEAM, snakeTeam, nominatedGames, draftGame } from './fantasyDraft.js';
+import { HOUSES, DEFAULT_GAMES_PER_TEAM, snakeTeam, nominatedGames, draftGame, normalizeDraftRounds, sortDraftGames, restoreDraftState } from './fantasyDraft.js';
+
+test('Games per team decrement from 10 to 9 without a nomination-based cap', () => {
+  assert.equal(normalizeDraftRounds(10 - 1), 9);
+  assert.equal(normalizeDraftRounds(100), 100);
+  assert.equal(normalizeDraftRounds(0), 1);
+});
+
+test('Game sorting is descending, places missing values last and preserves the input', () => {
+  const games = [{ id: 1, name: 'A', weight: 2, rating: 9, year: 2020 }, { id: 2, name: 'B', bgg_weight: 4, rating: 7, year: 2024 }, { id: 3, name: 'C' }];
+  assert.deepEqual(sortDraftGames(games).map(g => g.id), [2, 1, 3]);
+  assert.deepEqual(sortDraftGames(games, 'rating').map(g => g.id), [1, 2, 3]);
+  assert.deepEqual(sortDraftGames(games, 'year').map(g => g.id), [2, 1, 3]);
+  assert.deepEqual(games.map(g => g.id), [1, 2, 3]);
+});
+
+test('Browser snapshot restores teams, rounds and snake picks, and rejects corrupt progress', () => {
+  const state = { teams: HOUSES.map((name, house) => ({ id: house, name, house })), rounds: 10, started: true, picks: [{ id: 1, team: 0 }], search: 'Catan', category: 'all', sort: 'weight' };
+  assert.deepEqual(restoreDraftState(JSON.stringify(state)), state);
+  assert.equal(restoreDraftState('broken JSON'), null);
+  assert.equal(restoreDraftState(JSON.stringify({ ...state, picks: [{ id: 1, team: 2 }] })), null);
+  assert.equal(restoreDraftState(null), null);
+});
 
 test('Draft defaults to ten games per team and stops at that limit', () => {
   assert.equal(DEFAULT_GAMES_PER_TEAM, 10);
