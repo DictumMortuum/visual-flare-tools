@@ -8,7 +8,8 @@ import {
   Users,
   User,
   Trophy,
-  Repeat
+  Repeat,
+  MessageSquareQuote
 } from "lucide-react";
 
 export const toolsList = [
@@ -74,6 +75,13 @@ export const toolsList = [
     description: "Η προσωπική σου κατάταξη των κορυφαίων 100 παιχνιδιών του BoardGameGeek",
     category: "boardgames",
     icon: <Trophy className="h-5 w-5" />,
+  },
+  {
+    id: "confessions",
+    title: "Εξομολογήσεις",
+    description: "Γράψε τα μυστικά που κρύβεις από τα τραπέζια του παιχνιδιού",
+    category: "boardgames",
+    icon: <MessageSquareQuote className="h-5 w-5" />,
   },
   {
     id: "wishlist",

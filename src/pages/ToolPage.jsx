@@ -19,6 +19,7 @@ import EurovisionNomination from "@/components/tools/boardgame/EurovisionNominat
 import GameTrade from "@/components/tools/boardgame/GameTrade";
 import BGStatsPool from "@/components/tools/boardgame/BGStatsPool";
 import TierList from "@/components/tools/boardgame/TierList";
+import Confessions from "@/components/tools/boardgame/Confessions";
 import { useNavigate } from 'react-router-dom';
 
 const ToolPage = () => {
@@ -103,6 +104,8 @@ const ToolPage = () => {
         return <BGStatsPool />;
       case 'tierlist':
         return <TierList />;
+      case 'confessions':
+        return <Confessions />;
       case 'wishlist':
         return <Wishlist email={user.email} />;
       default:
