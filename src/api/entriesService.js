@@ -25,3 +25,10 @@ export async function updateEntry(id, entry) {
 export async function deleteEntry(id) {
   return parse(await fetch(`${API}/${id}`, { method: 'DELETE' }), 'Διαγραφή');
 }
+
+export async function listAllEntries(tool) {
+  const filter = encodeURIComponent(JSON.stringify({ tool }));
+  const sort = encodeURIComponent(JSON.stringify(['created_at', 'ASC']));
+  const body = await parse(await fetch(`${API}?filter=${filter}&sort=${sort}&range=[0,999]`), 'Φόρτωση');
+  return Array.isArray(body) ? body.filter(e => e.tool === tool) : [];
+}

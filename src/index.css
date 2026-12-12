@@ -1,5 +1,5 @@
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+Display:ital,wght@1,300;1,400&family=GFS+Didot&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -162,3 +162,14 @@
   .draft-turn { background: hsl(var(--house-color) / 0.06); border-color: hsl(var(--house-color) / 0.35); }
   .fantasy-draft { letter-spacing: 0; }
 }
+
+/* Confessions presentation: monochrome backdrop, framed card */
+:root { --stage: 30 14% 90%; --card-frame: 230 50% 22%; --card-paper: 40 33% 98%; --card-ink: 230 25% 12%; --card-gold: 40 70% 50%; }
+.confession-stage { position: relative; min-height: 100vh; display: flex; align-items: center; justify-content: center; gap: 2rem; padding: 2rem; background: hsl(var(--stage)); }
+.confession-card { width: min(900px, 100%); min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.5rem; padding: 4rem 3rem; background: hsl(var(--card-paper)); color: hsl(var(--card-ink)); border: 1.5rem solid hsl(var(--card-frame)); box-shadow: 0 30px 60px -20px hsl(var(--card-ink) / 0.35); text-align: center; }
+.confession-star { color: hsl(var(--card-gold)); font-size: 2.5rem; }
+.confession-text { font-family: 'Noto Serif Display', serif; font-style: italic; font-weight: 300; font-size: clamp(1.5rem, 3.2vw, 2.75rem); line-height: 1.35; white-space: pre-wrap; }
+.confession-sign { font-family: 'GFS Didot', serif; letter-spacing: 0.35em; text-transform: uppercase; font-size: 0.9rem; }
+.confession-nav { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 9999px; color: hsl(var(--card-frame)); background: hsl(var(--card-paper) / 0.7); }
+.confession-nav:disabled { opacity: 0.3; }
+.confession-count { position: absolute; bottom: 1.5rem; font-family: 'GFS Didot', serif; letter-spacing: 0.3em; color: hsl(var(--card-frame)); }

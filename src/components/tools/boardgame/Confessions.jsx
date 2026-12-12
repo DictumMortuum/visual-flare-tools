@@ -7,6 +7,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { UserContext } from '@/context';
+import { Link } from 'react-router-dom';
+import { Presentation } from 'lucide-react';
+import { isAdmin } from '@/lib/admin';
 import { listEntries, createEntry, updateEntry, deleteEntry } from '@/api/entriesService';
 
 const TOOL = 'confessions';
@@ -71,6 +74,7 @@ const Confessions = () => {
 
   return (
     <div className="space-y-8">
+      {isAdmin(email) && <Button asChild variant="outline"><Link to="/confessions/present"><Presentation className="mr-1 h-4 w-4" />Παρουσίαση εξομολογήσεων</Link></Button>}
       <section className="rounded-lg border bg-muted/30 p-4 space-y-3">
         <h2 className="text-lg font-semibold">Νέα εξομολόγηση</h2>
         <Editor submitLabel="Εξομολογήσου" pending={create.isPending}
