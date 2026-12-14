@@ -1,5 +1,5 @@
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+Display:ital,wght@1,300;1,400&family=GFS+Didot&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Serif:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -168,19 +168,21 @@
 .confession-stage { position: relative; min-height: 100vh; display: flex; align-items: center; justify-content: center; gap: 2rem; padding: 2rem; background: hsl(var(--stage)); }
 .confession-card { width: min(900px, 100%); min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.5rem; padding: 4rem 3rem; background: hsl(var(--card-paper)); color: hsl(var(--card-ink)); border: 1.5rem solid hsl(var(--card-frame)); box-shadow: 0 30px 60px -20px hsl(var(--card-ink) / 0.35); text-align: center; }
 .confession-star { color: hsl(var(--card-gold)); font-size: 2.5rem; }
-.confession-text { font-family: 'Noto Serif Display', serif; font-style: italic; font-weight: 300; font-size: clamp(1.5rem, 3.2vw, 2.75rem); line-height: 1.35; white-space: pre-wrap; }
-.confession-sign { font-family: 'GFS Didot', serif; letter-spacing: 0.35em; text-transform: uppercase; font-size: 0.9rem; }
+.confession-text { font-family: 'Noto Serif', serif; font-weight: 400; font-size: clamp(1.5rem, 3.2vw, 2.75rem); line-height: 1.35; white-space: pre-wrap; }
+.confession-sign { font-family: 'Inter', sans-serif; font-weight: 600; letter-spacing: 0.25em; text-transform: uppercase; font-size: 0.9rem; }
 .confession-nav { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 9999px; color: hsl(var(--card-frame)); background: hsl(var(--card-paper) / 0.7); }
 .confession-nav:disabled { opacity: 0.3; }
-.confession-count { position: absolute; bottom: 1.5rem; font-family: 'GFS Didot', serif; letter-spacing: 0.3em; color: hsl(var(--card-frame)); }
+.confession-count { position: absolute; bottom: 1.5rem; font-family: 'Inter', sans-serif; font-weight: 600; letter-spacing: 0.25em; color: hsl(var(--card-frame)); }
 
   .ep-stage { flex-direction: column; overflow-y: auto; }
-.ep-title { font-family: 'Noto Serif Display', serif; font-style: italic; font-size: clamp(2.5rem, 6vw, 5rem); text-align: center; color: hsl(var(--card-ink)); }
-.ep-timer { font-family: 'GFS Didot', serif; font-size: clamp(4rem, 12vw, 9rem); letter-spacing: 0.08em; font-variant-numeric: tabular-nums; color: hsl(var(--card-ink)); }
+.ep-title { font-family: 'Noto Serif', serif; font-weight: 600; font-size: clamp(2.5rem, 6vw, 5rem); text-align: center; color: hsl(var(--card-ink)); }
+.ep-timer { font-family: 'Inter', sans-serif; font-weight: 600; font-size: clamp(4rem, 12vw, 9rem); letter-spacing: 0.08em; font-variant-numeric: tabular-nums; color: hsl(var(--card-ink)); }
 .ep-column { max-width: none; width: 100%; min-height: auto; border-width: 0.6rem; justify-content: flex-start; text-align: left; gap: 1rem; padding: 1.5rem; padding: 1.5rem; align-items: stretch; gap: 1rem; }
-.ep-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.5rem; border-radius: 0.4rem; font-size: 0.95rem; }
+.ep-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 0.5rem; border-radius: 0.5rem; font-size: 1rem; }
+.ep-gain { background: rgba(201, 162, 39, 0.35); }
+.ep-delta { font-weight: 700; font-size: 0.8rem; color: hsl(var(--card-gold)); }
 .ep-highlight { background: rgba(201, 162, 39, 0.25); outline: 2px solid rgba(201, 162, 39, 0.8); }
-.ep-score { font-family: 'GFS Didot', serif; font-size: 2.75rem; line-height: 1.1; margin-top: 0.25rem; }
+.ep-score { font-family: 'Inter', sans-serif; font-weight: 700; font-size: 2.75rem; line-height: 1.1; margin-top: 0.25rem; }
 .ep-panel { position: fixed; left: 1.5rem; top: 5rem; z-index: 20; width: min(22rem, calc(100vw - 3rem)); display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; background: #fffdf8; border: 1px solid rgba(31, 42, 77, 0.25); border-radius: 0.75rem; box-shadow: 0 12px 32px rgba(0,0,0,0.15); color: #1f2a4d; }
 .ep-line { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; }
 .ep-chip { padding: 0.35rem 0.7rem; border: 1px solid rgba(31, 42, 77, 0.3); border-radius: 999px; font-size: 0.85rem; }

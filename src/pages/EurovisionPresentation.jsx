@@ -1,7 +1,8 @@
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { X, Settings2, RefreshCw, Play, Pause, RotateCcw, Shuffle } from 'lucide-react';
+import { X, Settings2, RefreshCw, Play, Pause, RotateCcw, Shuffle, Trophy, Users, Clock, ExternalLink } from 'lucide-react';
 import { UserContext } from '@/context';
 import { isAdmin } from '@/lib/admin';
 import useConfig from '@/hooks/useConfig';
@@ -15,6 +16,50 @@ const COLUMNS = [['partyGame', 'Party'], ['midWeight', 'Μεσαία'], ['heavyW
 const POLL_MS = 30000;
 const POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1];
 const gameName = g => g?.boardgame?.name || g?.name || `BGG #${g?.boardgame_id}`;
+const API = import.meta.env.VITE_API_ENDPOINT;
+const prettyName = email => (email || '').split('@')[0].split(/[._\-+]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+const findMeta = (node, id) => {
+  if (!node || typeof node !== 'object') return null;
+  if (!Array.isArray(node) && Number(node.id) === Number(id) && 'mechanics' in node) return node;
+  for (const v of Object.values(node)) { const f = findMeta(v, id); if (f) return f; }
+  return null;
+};
+
+function GameModal({ game, onClose }) {
+  const id = game.boardgame_id;
+  const basic = useQuery({ queryKey: ['boardgame', id], queryFn: async () => (await fetch(`${API}/rest/boardgames/${id}`)).json() });
+  const pool = useQuery({ queryKey: ['community_stats', CURRENT_YEAR], queryFn: async () => (await fetch(`${API}/rest/community_stats?year=${CURRENT_YEAR}`)).json(), staleTime: 600000 });
+  const meta = useMemo(() => findMeta(pool.data, id), [pool.data, id]);
+  const b = basic.data || {};
+  const minP = meta?.min_players ?? b.minplayers, maxP = meta?.max_players ?? b.maxplayers;
+  const img = meta?.preview || b.square200 || game.flag;
+  const fact = (Icon, label, value) => value ? <div className="flex items-center gap-2"><Icon className="h-5 w-5 opacity-70" /><span className="opacity-70">{label}</span><span className="font-semibold">{value}</span></div> : null;
+  return <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label={gameName(game)} onClick={onClose}>
+    <div className="confession-card relative !w-full max-w-3xl !min-h-0 max-h-[90vh] overflow-y-auto !items-stretch text-left gap-5" onClick={e => e.stopPropagation()}>
+      <button aria-label="Κλείσιμο παιχνιδιού" className="confession-nav absolute right-4 top-4" onClick={onClose}><X /></button>
+      <div className="flex flex-col sm:flex-row gap-6 items-center sm:items-start">
+        {img && <img src={img} alt={gameName(game)} className="w-40 h-40 rounded-xl object-cover shadow-lg" />}
+        <div className="space-y-2 min-w-0">
+          <h2 className="font-serif text-3xl font-semibold break-words">{b.name || gameName(game)}{(b.year || meta?.year) && <span className="opacity-60 font-normal"> ({b.year || meta?.year})</span>}</h2>
+          <div className="space-y-1 text-base">
+            {fact(Users, 'Παίκτες', minP && (minP === maxP ? `${minP}` : `${minP}–${maxP}`))}
+            {fact(Clock, 'Διάρκεια', meta?.min_play_time && (meta.min_play_time === meta.max_play_time ? `${meta.min_play_time}′` : `${meta.min_play_time}–${meta.max_play_time}′`))}
+            {fact(Trophy, 'BGG rank', b.rank && `#${b.rank}`)}
+            {fact(Trophy, 'Βαθμολογία', meta?.bgg_rating && Number(meta.bgg_rating).toFixed(1))}
+            {fact(Trophy, 'Βάρος', meta?.bgg_weight && `${Number(meta.bgg_weight).toFixed(1)} / 5`)}
+            {(b.cooperative || meta?.cooperative) && <p className="font-semibold">Συνεργατικό</p>}
+            {(b.solitaire || meta?.solitaire) && <p className="font-semibold">Παίζεται και solo</p>}
+          </div>
+        </div>
+      </div>
+      {meta?.mechanics?.length > 0 && <section className="space-y-2"><h3 className="confession-sign">Μηχανισμοί</h3><div className="flex flex-wrap gap-2">{meta.mechanics.map(m => <span key={m} className="ep-chip">{m}</span>)}</div></section>}
+      {meta?.categories?.length > 0 && <section className="space-y-2"><h3 className="confession-sign">Κατηγορίες</h3><div className="flex flex-wrap gap-2">{meta.categories.map(m => <span key={m} className="ep-chip">{m}</span>)}</div></section>}
+      {!meta && !pool.isPending && <p className="text-sm opacity-60">Δεν υπάρχουν ακόμη μηχανισμοί για αυτό το παιχνίδι.</p>}
+      <a href={`https://boardgamegeek.com/boardgame/${id}`} target="_blank" rel="noreferrer" className="ep-chip self-start inline-flex items-center gap-1">BoardGameGeek <ExternalLink className="h-4 w-4" /></a>
+    </div>
+  </div>;
+}
+
 const pad = n => String(n).padStart(2, '0');
 const formatTime = s => `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
 
@@ -46,6 +91,10 @@ export default function EurovisionPresentation() {
   const [panel, setPanel] = useState(false);
   const [spotlight, setSpotlight] = useState(null);
   const [picking, setPicking] = useState(false);
+  const [openGame, setOpenGame] = useState(null);
+  const [deltas, setDeltas] = useState({});
+  const [counting, setCounting] = useState(false);
+  const deltaTimer = useRef();
   const queryClient = useQueryClient();
   const live = { enabled: allowed, refetchInterval: polling ? POLL_MS : false };
 
@@ -82,9 +131,29 @@ export default function EurovisionPresentation() {
       if (!chosen) return;
       const mail = chosen.email.toLowerCase();
       const nominated = COLUMNS.flatMap(([key]) => (res?.[key] || []).filter(g => (g.email || []).some(e => e.toLowerCase() === mail)));
-      setSpotlight({ email: chosen.email, nominated, votes: chosen.votes || {} });
+      setSpotlight({ vote: chosen, email: chosen.email, nominated, votes: chosen.votes || {} });
       if (highlight) configMutation.mutate({ cfg: highlight, changes: { txt: chosen.email, value: true } });
     } finally { setPicking(false); }
+  };
+
+  // Close the presenter modal, count their vote and let the columns animate into the new order.
+  const countVotes = async () => {
+    const vote = spotlight?.vote;
+    setSpotlight(null);
+    if (!vote) return;
+    setCounting(true);
+    try {
+      const before = {};
+      COLUMNS.forEach(([key]) => (results.data?.[key] || []).forEach(g => { before[`${key}:${g.boardgame_id}`] = Number(g.votes) || 0; }));
+      if (!vote.included) await setVoteIncluded(vote, true);
+      queryClient.invalidateQueries({ queryKey: ['eurovision', 'voters', year] });
+      const fresh = await queryClient.fetchQuery({ queryKey: ['eurovision', 'results', year], queryFn: () => getResults(year), staleTime: 0 });
+      const next = {};
+      COLUMNS.forEach(([key]) => (fresh?.[key] || []).forEach(g => { const d = (Number(g.votes) || 0) - (before[`${key}:${g.boardgame_id}`] || 0); if (d > 0) next[`${key}:${g.boardgame_id}`] = d; }));
+      setDeltas(next);
+      clearTimeout(deltaTimer.current);
+      deltaTimer.current = setTimeout(() => setDeltas({}), 6000);
+    } finally { setCounting(false); }
   };
 
   const state = draft.data?.data?.state;
@@ -97,11 +166,14 @@ export default function EurovisionPresentation() {
       <Link to="/tools/eurovision-nomination" aria-label="Κλείσιμο" className="confession-nav absolute right-6 top-6"><X /></Link>
       <button aria-label="Ρυθμίσεις" aria-expanded={panel} className="confession-nav absolute left-6 top-6" onClick={() => setPanel(p => !p)}><Settings2 /></button>
       <button aria-label="Τυχαίος παρουσιαστής" title="Τυχαίος παρουσιαστής" disabled={picking} className="confession-nav absolute left-6 top-20" onClick={pickRandom}><Shuffle /></button>
-      {spotlight && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Παρουσιαστής" onClick={() => setSpotlight(null)}>
-        <div className="confession-card relative !w-full max-w-5xl !min-h-0 max-h-[90vh] overflow-y-auto space-y-6" onClick={e => e.stopPropagation()}>
+      {spotlight && <div className="fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="Παρουσιαστής">
+        <div className="confession-card relative !w-full !max-w-none !min-h-0 h-full !rounded-none overflow-y-auto gap-8 justify-start py-12">
           <button aria-label="Κλείσιμο παρουσιαστή" className="confession-nav absolute right-4 top-4" onClick={() => setSpotlight(null)}><X /></button>
           <p className="confession-sign">Παρουσιάζει</p>
-          <h2 className="ep-title break-words">{spotlight.email}</h2>
+          <div className="text-center space-y-3">
+            <h2 className="ep-title break-words">{prettyName(spotlight.email)}</h2>
+            <p className="inline-block rounded-full border border-current/30 px-4 py-1 text-base opacity-70">{spotlight.email}</p>
+          </div>
           {spotlight.nominated.length > 0 && <div className="flex flex-wrap justify-center gap-8 w-full">{spotlight.nominated.map(g => <figure key={g.boardgame_id} className="flex flex-col items-center gap-3 w-40">
             {g.flag ? <img src={g.flag} alt={gameName(g)} className="w-32 h-32 rounded-full object-cover ring-4 ring-[hsl(var(--card-gold))] shadow-lg" /> : <div className="w-32 h-32 rounded-full bg-muted ring-4 ring-[hsl(var(--card-gold))]" />}
             <figcaption className="font-serif text-lg leading-tight text-center break-words">{gameName(g)}</figcaption>
@@ -109,18 +181,21 @@ export default function EurovisionPresentation() {
           <div className="grid gap-4 md:grid-cols-3 w-full text-left">{COLUMNS.map(([key, title]) => {
             const list = (Array.isArray(spotlight.votes[key]) ? spotlight.votes[key] : []).slice(0, POINTS.length);
             return <section key={key} className="space-y-2"><h3 className="confession-sign">{title}</h3>
-              <ol className="space-y-1">{list.map((g, i) => <li key={g.boardgame_id || i} className="ep-row"><span className="w-7 text-right font-bold tabular-nums">{POINTS[i]}</span>{g.boardgame?.square200 && <img src={g.boardgame.square200} alt="" className="w-8 h-8 rounded object-cover" />}<span className="flex-1 min-w-0 truncate">{gameName(g)}</span></li>)}</ol>
+              <ol className="space-y-1">{list.map((g, i) => <li key={g.boardgame_id || i} className="ep-row"><span className="w-7 text-right font-bold tabular-nums">{POINTS[i]}</span>{g.boardgame?.square200 && <img src={g.boardgame.square200} alt="" className="w-12 h-12 rounded-md object-cover" />}<span className="flex-1 min-w-0 truncate">{gameName(g)}</span></li>)}</ol>
               {list.length === 0 && <p className="text-sm opacity-60">Χωρίς ψήφους</p>}
             </section>;
           })}</div>
+          <button className="ep-chip ep-chip-on !text-lg !px-8 !py-3 mt-auto" onClick={countVotes}>Καταμέτρηση ψήφων</button>
         </div>
       </div>}
+      {openGame && <GameModal game={openGame} onClose={() => setOpenGame(null)} />}
 
       {stage !== 'results' ? <div className="space-y-10">
         <h1 className="ep-title">{stage === 'nominations' ? `Υποψηφιότητες ${year}` : `Ψηφοφορία ${year}`}</h1>
         <Timer key={stage} />
       </div> : <div className="w-full max-w-6xl space-y-10 py-16">
         <h1 className="ep-title">Eurovision {year}</h1>
+        {counting && <p className="confession-sign text-center">Καταμέτρηση…</p>}
         {results.isPending ? <p className="confession-sign text-center">Φόρτωση…</p> : results.isError ? <p className="confession-sign text-center">Δεν φορτώθηκαν τα αποτελέσματα</p> :
           <div className="grid gap-6 md:grid-cols-3">{COLUMNS.map(([key, title]) => {
             const games = [...(results.data?.[key] || [])].sort((a, b) => b.votes - a.votes);
@@ -128,12 +203,14 @@ export default function EurovisionPresentation() {
               <h2 className="confession-sign">{title}</h2>
               <ol className="space-y-2 w-full">{games.map((g, i) => {
                 const mine = presenter && (g.email || []).some(e => e.toLowerCase() === presenter);
-                return <li key={g.boardgame_id} className={`ep-row ${mine ? 'ep-highlight' : ''}`}>
+                const delta = deltas[`${key}:${g.boardgame_id}`];
+                return <motion.li layout transition={{ layout: { duration: 1.2, ease: 'easeInOut' } }} key={g.boardgame_id} className={`ep-row cursor-pointer ${mine ? 'ep-highlight' : ''} ${delta ? 'ep-gain' : ''}`} onClick={() => setOpenGame(g)}>
                   <span className="w-5 text-right opacity-60">{i + 1}</span>
-                  {g.flag && <img src={g.flag} alt="" className="w-8 h-8 rounded object-cover" />}
+                  {g.flag && <img src={g.flag} alt="" className="w-12 h-12 rounded-md object-cover" />}
                   <span className="flex-1 min-w-0 truncate">{g.name}</span>
+                  {delta && <span className="ep-delta">+{delta}</span>}
                   <span className="font-bold tabular-nums">{g.votes}</span>
-                </li>;
+                </motion.li>;
               })}</ol>
               {games.length === 0 && <p className="text-sm opacity-60">Χωρίς ψήφους ακόμη</p>}
             </section>;
