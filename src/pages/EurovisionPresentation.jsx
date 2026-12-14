@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { X, Settings2, RefreshCw, Play, Pause, RotateCcw } from 'lucide-react';
+import { X, Settings2, RefreshCw, Play, Pause, RotateCcw, Shuffle } from 'lucide-react';
 import { UserContext } from '@/context';
 import { isAdmin } from '@/lib/admin';
 import useConfig from '@/hooks/useConfig';
@@ -13,6 +13,8 @@ const CURRENT_YEAR = new Date().getFullYear();
 const STAGES = [['nominations', 'Υποψηφιότητες'], ['voting', 'Ψηφοφορία'], ['results', 'Αποτελέσματα']];
 const COLUMNS = [['partyGame', 'Party'], ['midWeight', 'Μεσαία'], ['heavyWeight', 'Βαριά']];
 const POLL_MS = 30000;
+const POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1];
+const gameName = g => g?.boardgame?.name || g?.name || `BGG #${g?.boardgame_id}`;
 const pad = n => String(n).padStart(2, '0');
 const formatTime = s => `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
 
@@ -42,6 +44,8 @@ export default function EurovisionPresentation() {
   const setParam = (key, value) => setParams(prev => { const p = new URLSearchParams(prev); p.set(key, value); return p; });
   const [polling, setPolling] = useState(false);
   const [panel, setPanel] = useState(false);
+  const [spotlight, setSpotlight] = useState(null);
+  const [picking, setPicking] = useState(false);
   const queryClient = useQueryClient();
   const live = { enabled: allowed, refetchInterval: polling ? POLL_MS : false };
 
@@ -65,6 +69,24 @@ export default function EurovisionPresentation() {
   });
   const refreshAll = () => ['config', 'eurovision', 'entries'].forEach(k => queryClient.invalidateQueries({ queryKey: [k] }));
 
+  // Pick a random voter of the year, make them the presenter and show their nominations and top-10 votes.
+  const pickRandom = async () => {
+    setPicking(true);
+    try {
+      const [list, res] = await Promise.all([
+        queryClient.fetchQuery({ queryKey: ['eurovision', 'voters', year], queryFn: () => getVoters(year) }),
+        queryClient.fetchQuery({ queryKey: ['eurovision', 'results', year], queryFn: () => getResults(year) }),
+      ]);
+      const pool = list.filter(v => v.email && v.email.toLowerCase() !== presenter);
+      const chosen = (pool.length ? pool : list)[Math.floor(Math.random() * (pool.length || list.length))];
+      if (!chosen) return;
+      const mail = chosen.email.toLowerCase();
+      const nominated = COLUMNS.flatMap(([key]) => (res?.[key] || []).filter(g => (g.email || []).some(e => e.toLowerCase() === mail)));
+      setSpotlight({ email: chosen.email, nominated, votes: chosen.votes || {} });
+      if (highlight) configMutation.mutate({ cfg: highlight, changes: { txt: chosen.email, value: true } });
+    } finally { setPicking(false); }
+  };
+
   const state = draft.data?.data?.state;
   const houses = useMemo(() => state ? houseScores(state.teams, state.picks, results.data).sort((a, b) => b.score - a.score) : [], [state, results.data]);
 
@@ -74,6 +96,22 @@ export default function EurovisionPresentation() {
     <div lang="el" className="confession-stage ep-stage">
       <Link to="/tools/eurovision-nomination" aria-label="Κλείσιμο" className="confession-nav absolute right-6 top-6"><X /></Link>
       <button aria-label="Ρυθμίσεις" aria-expanded={panel} className="confession-nav absolute left-6 top-6" onClick={() => setPanel(p => !p)}><Settings2 /></button>
+      <button aria-label="Τυχαίος παρουσιαστής" title="Τυχαίος παρουσιαστής" disabled={picking} className="confession-nav absolute left-6 top-20" onClick={pickRandom}><Shuffle /></button>
+      {spotlight && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Παρουσιαστής" onClick={() => setSpotlight(null)}>
+        <div className="confession-card relative !w-full max-w-5xl !min-h-0 max-h-[90vh] overflow-y-auto space-y-6" onClick={e => e.stopPropagation()}>
+          <button aria-label="Κλείσιμο παρουσιαστή" className="confession-nav absolute right-4 top-4" onClick={() => setSpotlight(null)}><X /></button>
+          <p className="confession-sign">Παρουσιάζει</p>
+          <h2 className="ep-title break-words">{spotlight.email}</h2>
+          {spotlight.nominated.length > 0 && <div className="flex flex-wrap justify-center gap-3">{spotlight.nominated.map(g => <span key={g.boardgame_id} className="ep-row ep-highlight">{g.flag && <img src={g.flag} alt="" className="w-8 h-8 rounded object-cover" />}{gameName(g)}</span>)}</div>}
+          <div className="grid gap-4 md:grid-cols-3 w-full text-left">{COLUMNS.map(([key, title]) => {
+            const list = (Array.isArray(spotlight.votes[key]) ? spotlight.votes[key] : []).slice(0, POINTS.length);
+            return <section key={key} className="space-y-2"><h3 className="confession-sign">{title}</h3>
+              <ol className="space-y-1">{list.map((g, i) => <li key={g.boardgame_id || i} className="ep-row"><span className="w-7 text-right font-bold tabular-nums">{POINTS[i]}</span>{g.boardgame?.square200 && <img src={g.boardgame.square200} alt="" className="w-8 h-8 rounded object-cover" />}<span className="flex-1 min-w-0 truncate">{gameName(g)}</span></li>)}</ol>
+              {list.length === 0 && <p className="text-sm opacity-60">Χωρίς ψήφους</p>}
+            </section>;
+          })}</div>
+        </div>
+      </div>}
 
       {stage !== 'results' ? <div className="space-y-10">
         <h1 className="ep-title">{stage === 'nominations' ? `Υποψηφιότητες ${year}` : `Ψηφοφορία ${year}`}</h1>

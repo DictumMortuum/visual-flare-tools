@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HOUSES, DEFAULT_GAMES_PER_TEAM, snakeTeam, nominatedGames, draftGame, normalizeDraftRounds, sortDraftGames, restoreDraftState, houseScores } from './fantasyDraft.js';
+import { HOUSES, DEFAULT_GAMES_PER_TEAM, snakeTeam, nominatedGames, draftGame, normalizeDraftRounds, sortDraftGames, restoreDraftState, houseScores, nextSlot, removePick } from './fantasyDraft.js';
 
 test('Games per team decrement from 10 to 9 without a nomination-based cap', () => {
   assert.equal(normalizeDraftRounds(10 - 1), 9);
@@ -20,7 +20,7 @@ test('Browser snapshot restores teams, rounds and snake picks, and rejects corru
   const state = { teams: HOUSES.map((name, house) => ({ id: house, name, house })), rounds: 10, started: true, picks: [{ id: 1, team: 0 }], search: 'Catan', category: 'all', sort: 'weight' };
   assert.deepEqual(restoreDraftState(JSON.stringify(state)), state);
   assert.equal(restoreDraftState('broken JSON'), null);
-  assert.equal(restoreDraftState(JSON.stringify({ ...state, picks: [{ id: 1, team: 2 }] })), null);
+  assert.equal(restoreDraftState(JSON.stringify({ ...state, picks: [{ id: 1, team: 9 }] })), null);
   assert.equal(restoreDraftState(null), null);
 });
 
@@ -55,4 +55,19 @@ test('house score sums the votes of drafted games across categories', () => {
   const results = { partyGame: [{ boardgame_id: 1, votes: 12 }], midWeight: [{ boardgame_id: 2, votes: 8 }], heavyWeight: [{ boardgame_id: 3, votes: 10 }, { boardgame_id: 4, votes: 5 }] };
   assert.deepEqual(houseScores(teams, picks, results).map(t => t.score), [17, 18]);
   assert.deepEqual(houseScores(teams, picks, {}).map(t => t.score), [0, 0]);
+});
+
+const rmGames = [1, 2, 3, 4, 5].map(id => ({ id, name: `G${id}` }));
+test('A team whose pick is removed picks again before the draft moves on', () => {
+  let picks = [];
+  for (const id of [1, 2, 3]) picks = draftGame(picks, rmGames, id, 2, 2);
+  picks = removePick(picks, 1);
+  assert.equal(nextSlot(picks, 2, 2), 0);
+  picks = draftGame(picks, rmGames, 4, 2, 2);
+  assert.equal(picks.find(p => p.id === 4).team, 0);
+  assert.equal(nextSlot(picks, 2, 2), 3);
+});
+test('A saved draft with a removed pick in the middle still restores', () => {
+  const state = { teams: [{ id: 1, name: 'A', house: 0 }, { id: 2, name: 'B', house: 1 }], rounds: 2, started: true, picks: [{ id: 2, team: 1 }, { id: 3, team: 1 }] };
+  assert.notEqual(restoreDraftState(JSON.stringify(state)), null);
 });
