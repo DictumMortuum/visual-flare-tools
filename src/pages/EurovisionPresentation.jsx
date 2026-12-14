@@ -102,7 +102,10 @@ export default function EurovisionPresentation() {
           <button aria-label="Κλείσιμο παρουσιαστή" className="confession-nav absolute right-4 top-4" onClick={() => setSpotlight(null)}><X /></button>
           <p className="confession-sign">Παρουσιάζει</p>
           <h2 className="ep-title break-words">{spotlight.email}</h2>
-          {spotlight.nominated.length > 0 && <div className="flex flex-wrap justify-center gap-3">{spotlight.nominated.map(g => <span key={g.boardgame_id} className="ep-row ep-highlight">{g.flag && <img src={g.flag} alt="" className="w-8 h-8 rounded object-cover" />}{gameName(g)}</span>)}</div>}
+          {spotlight.nominated.length > 0 && <div className="flex flex-wrap justify-center gap-8 w-full">{spotlight.nominated.map(g => <figure key={g.boardgame_id} className="flex flex-col items-center gap-3 w-40">
+            {g.flag ? <img src={g.flag} alt={gameName(g)} className="w-32 h-32 rounded-full object-cover ring-4 ring-[hsl(var(--card-gold))] shadow-lg" /> : <div className="w-32 h-32 rounded-full bg-muted ring-4 ring-[hsl(var(--card-gold))]" />}
+            <figcaption className="font-serif text-lg leading-tight text-center break-words">{gameName(g)}</figcaption>
+          </figure>)}</div>}
           <div className="grid gap-4 md:grid-cols-3 w-full text-left">{COLUMNS.map(([key, title]) => {
             const list = (Array.isArray(spotlight.votes[key]) ? spotlight.votes[key] : []).slice(0, POINTS.length);
             return <section key={key} className="space-y-2"><h3 className="confession-sign">{title}</h3>
