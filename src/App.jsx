@@ -17,6 +17,7 @@ import HistoricLeaderboard from "./pages/HistoricEurovisionLeaderboard.jsx";
 import EventGallery from "./pages/EventGallery.jsx";
 import FantasyDraft from "./pages/FantasyDraft.jsx";
 import ConfessionsPresentation from "./pages/ConfessionsPresentation.jsx";
+import EurovisionPresentation from "./pages/EurovisionPresentation.jsx";
 import { UserProvider } from './context';
 
 const queryClient = new QueryClient({
@@ -46,6 +47,7 @@ const App = () => (
               </Route>
               <Route path="/eurovision-leaderboard" element={<EurovisionLeaderboard />} />
               <Route path="/leaderboard/:year" element={<HistoricLeaderboard />} />
+              <Route path="/eurovision/present" element={<EurovisionPresentation />} />
               <Route path="/confessions/present" element={<ConfessionsPresentation />} />
               <Route path="/gallery/:year" element={<EventGallery />} />
             </Routes>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HOUSES, DEFAULT_GAMES_PER_TEAM, snakeTeam, nominatedGames, draftGame, normalizeDraftRounds, sortDraftGames, restoreDraftState } from './fantasyDraft.js';
+import { HOUSES, DEFAULT_GAMES_PER_TEAM, snakeTeam, nominatedGames, draftGame, normalizeDraftRounds, sortDraftGames, restoreDraftState, houseScores } from './fantasyDraft.js';
 
 test('Games per team decrement from 10 to 9 without a nomination-based cap', () => {
   assert.equal(normalizeDraftRounds(10 - 1), 9);
@@ -48,4 +48,11 @@ test('Only unique Eurovision nominations can be drafted, once per game', () => {
   assert.equal(draftGame(picks, games, 99, 2, 1), picks);
   const complete = draftGame(picks, games, 2, 2, 1);
   assert.equal(draftGame(complete, games, 1, 2, 1), complete);
+});
+test('house score sums the votes of drafted games across categories', () => {
+  const teams = [{ id: 0, name: 'G', house: 0 }, { id: 1, name: 'S', house: 1 }];
+  const picks = [{ id: 1, team: 0 }, { id: 2, team: 1 }, { id: 3, team: 1 }, { id: 4, team: 0 }];
+  const results = { partyGame: [{ boardgame_id: 1, votes: 12 }], midWeight: [{ boardgame_id: 2, votes: 8 }], heavyWeight: [{ boardgame_id: 3, votes: 10 }, { boardgame_id: 4, votes: 5 }] };
+  assert.deepEqual(houseScores(teams, picks, results).map(t => t.score), [17, 18]);
+  assert.deepEqual(houseScores(teams, picks, {}).map(t => t.score), [0, 0]);
 });

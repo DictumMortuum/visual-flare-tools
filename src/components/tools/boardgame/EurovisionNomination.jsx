@@ -15,6 +15,7 @@ import { CSS } from '@dnd-kit/utilities';
 import useConfig from '../../../hooks/useConfig';
 import { Link } from 'react-router-dom';
 import { getNominations } from '@/api/eurovisionService';
+import { isAdmin } from '@/lib/admin';
 
 const CURRENT_YEAR = new Date().getFullYear();
 const FIRST_YEAR = 2025;
@@ -426,6 +427,7 @@ const EurovisionNomination = () => {
           </div>
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Έτος">
             <Button asChild variant="outline"><Link to={`/eurovision/fantasy-draft?year=${year}`}><Crown />Fantasy Draft</Link></Button>
+            {isAdmin(user?.email) && <Button asChild variant="outline"><Link to={`/eurovision/present?year=${year}`}><Trophy />Παρουσίαση αποτελεσμάτων</Link></Button>}
             {YEARS.map(y => (
               <button key={y} onClick={() => setYear(y)} aria-pressed={y === year}
                 className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold border transition-colors ${y === year ? 'bg-primary text-primary-foreground border-primary' : 'bg-background hover:bg-muted'}`}>

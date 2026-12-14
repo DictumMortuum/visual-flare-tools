@@ -60,3 +60,14 @@ export function draftGame(picks, games, id, teamCount, rounds) {
   if (picks.length >= teamCount * rounds || picks.some(p => p.id === id) || !games.some(g => g.id === id)) return picks;
   return [...picks, { id, team: snakeTeam(picks.length, teamCount) }];
 }
+// Total votes per team: sum of the votes of every game the team drafted, across all categories.
+export function houseScores(teams, picks, results) {
+  const votes = new Map();
+  for (const list of Object.values(results || {})) {
+    for (const game of Array.isArray(list) ? list : []) votes.set(Number(game.boardgame_id), Number(game.votes) || 0);
+  }
+  return teams.map((team, index) => ({
+    ...team,
+    score: picks.filter(p => p.team === index).reduce((sum, p) => sum + (votes.get(p.id) || 0), 0),
+  }));
+}

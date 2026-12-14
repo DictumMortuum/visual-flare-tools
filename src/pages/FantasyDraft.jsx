@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { getDraftEntry, saveDraftEntry, removeDraftEntry } from '@/api/fantasyDraftService';
 import { ArrowLeft, ArrowUp, ArrowDown, Plus, X, Shield, Crown, Feather, Flame, Leaf, Search, WandSparkles, Check, Loader2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,51 +13,70 @@ const HOUSE_ICONS = [Flame, Leaf, Feather, Shield];
 const CATEGORY_NAMES = { partyGame: 'Party', midWeight: 'Μεσαίου βάρους', heavyWeight: 'Βαριά' };
 const CURRENT_YEAR = new Date().getFullYear();
 const initialTeams = () => HOUSES.map((name, house) => ({ id: house, name, house }));
-const storageKey = (userId, year) => `fantasy-draft:${userId}:${year}`;
-const loadDraft = (userId, year) => {
-  if (!userId) return null;
-  try { return restoreDraftState(localStorage.getItem(storageKey(userId, year))); } catch { return null; }
-};
+const restoreEntry = entry => entry?.data?.state ? restoreDraftState(JSON.stringify(entry.data.state)) : null;
 
 export default function FantasyDraft() {
   const [params] = useSearchParams();
   const requestedYear = Number(params.get('year'));
   const [year, setYear] = useState(requestedYear >= 2025 && requestedYear <= CURRENT_YEAR ? requestedYear : CURRENT_YEAR);
   const { state: { user } } = useContext(UserContext);
-  const [saved] = useState(() => loadDraft(user?.user_id, year));
-  const [teams, setTeams] = useState(saved?.teams || initialTeams);
-  const [rounds, setRounds] = useState(saved?.rounds || DEFAULT_GAMES_PER_TEAM);
-  const [started, setStarted] = useState(saved?.started || false);
-  const [picks, setPicks] = useState(saved?.picks || []);
-  const [search, setSearch] = useState(saved?.search || '');
-  const [category, setCategory] = useState(saved?.category || 'all');
+  const email = user?.email;
+  const queryClient = useQueryClient();
+  const [teams, setTeams] = useState(initialTeams);
+  const [rounds, setRounds] = useState(DEFAULT_GAMES_PER_TEAM);
+  const [started, setStarted] = useState(false);
+  const [picks, setPicks] = useState([]);
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('all');
   const [storageError, setStorageError] = useState(false);
-  const skipSave = useRef(false);
-  useEffect(() => {
-    if (!user?.user_id) return;
-    if (skipSave.current) { skipSave.current = false; return; }
-    try {
-      localStorage.setItem(storageKey(user.user_id, year), JSON.stringify({ teams, rounds, started, picks, search, category }));
-      setStorageError(false);
-    } catch { setStorageError(true); }
-  }, [user?.user_id, year, teams, rounds, started, picks, search, category]);
+  const [saving, setSaving] = useState(false);
+  const loadedKey = useRef(null);
+  const entryId = useRef(null);
+  const draftKey = `${email}:${year}`;
+  const draftQuery = useQuery({
+    queryKey: ['entries', 'fantasy_draft', email, year], queryFn: () => getDraftEntry(email, year), enabled: !!email, staleTime: Infinity,
+  });
   const applySaved = snapshot => {
     setTeams(snapshot?.teams || initialTeams());
     setRounds(snapshot?.rounds || DEFAULT_GAMES_PER_TEAM);
     setStarted(snapshot?.started || false);
     setPicks(snapshot?.picks || []);
-    setSearch(snapshot?.search || '');
-    setCategory(snapshot?.category || 'all');
   };
-  const clearDraft = () => {
+  // Load the server copy once per user/year before any save is allowed.
+  useEffect(() => {
+    if (!draftQuery.isSuccess || loadedKey.current === draftKey) return;
+    entryId.current = draftQuery.data?.id || null;
+    applySaved(restoreEntry(draftQuery.data));
+    loadedKey.current = draftKey;
+  }, [draftQuery.isSuccess, draftQuery.data, draftKey]);
+  useEffect(() => {
+    if (!email || loadedKey.current !== draftKey) return;
+    const timer = setTimeout(async () => {
+      setSaving(true);
+      try {
+        const saved = await saveDraftEntry(entryId.current, email, year, { teams, rounds, started, picks });
+        if (saved?.id) entryId.current = saved.id;
+        setStorageError(false);
+        queryClient.invalidateQueries({ queryKey: ['entries', 'fantasy_draft', 'latest', year] });
+      } catch { setStorageError(true); } finally { setSaving(false); }
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [email, year, draftKey, teams, rounds, started, picks]);
+  const clearDraft = async () => {
     if (!window.confirm('Να διαγραφεί η αποθηκευμένη πρόοδος και να ξεκινήσει νέο draft;')) return;
-    try { localStorage.removeItem(storageKey(user.user_id, year)); setStorageError(false); } catch { setStorageError(true); }
-    skipSave.current = true;
-    applySaved(null);
+    try {
+      if (entryId.current) await removeDraftEntry(entryId.current);
+      entryId.current = null;
+      setStorageError(false);
+      loadedKey.current = null;
+      applySaved(null);
+      loadedKey.current = draftKey;
+    } catch { setStorageError(true); }
   };
   const { data = [], isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ['nominations', year], queryFn: () => getNominations(year), enabled: !!user?.user_id,
   });
+  const draftReady = loadedKey.current === draftKey;
   const games = useMemo(() => nominatedGames(data), [data]);
   const selectedIds = new Set(picks.map(p => p.id));
   const available = games.filter(g => !selectedIds.has(g.id));
@@ -81,7 +101,7 @@ export default function FantasyDraft() {
         <Button asChild variant="ghost" size="sm"><Link to="/tools/eurovision-nomination"><ArrowLeft />Eurovision</Link></Button>
         <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between border-b pb-8">
           <div><div className="flex items-center gap-2 text-sm text-muted-foreground mb-3"><WandSparkles className="h-4 w-4" />EUROVISION · {year}</div><h1 className="font-serif text-4xl md:text-5xl">Fantasy Draft</h1><p className="text-muted-foreground mt-3">Το κύπελλο των τεσσάρων φατριών</p></div>
-          <div className="flex flex-wrap items-center gap-3"><span className="text-xs text-muted-foreground">{storageError ? 'Η πρόοδος δεν αποθηκεύτηκε' : 'Αποθήκευση στον browser'}</span><select aria-label="Έτος Eurovision" value={year} disabled={started} onChange={e => { const nextYear = Number(e.target.value); applySaved(loadDraft(user.user_id, nextYear)); setYear(nextYear); }} className="h-10 rounded-md border bg-background px-3">{Array.from({ length: CURRENT_YEAR - 2024 }, (_, i) => CURRENT_YEAR - i).map(y => <option key={y}>{y}</option>)}</select><Button variant="outline" size="sm" onClick={clearDraft}><Trash2 />Καθαρισμός</Button></div>
+          <div className="flex flex-wrap items-center gap-3"><span className="text-xs text-muted-foreground">{!draftReady ? 'Φόρτωση αποθηκευμένου draft…' : storageError ? 'Η πρόοδος δεν αποθηκεύτηκε' : saving ? 'Αποθήκευση…' : 'Αποθηκεύτηκε στον server'}</span><select aria-label="Έτος Eurovision" value={year} disabled={started} onChange={e => setYear(Number(e.target.value))} className="h-10 rounded-md border bg-background px-3">{Array.from({ length: CURRENT_YEAR - 2024 }, (_, i) => CURRENT_YEAR - i).map(y => <option key={y}>{y}</option>)}</select><Button variant="outline" size="sm" onClick={clearDraft}><Trash2 />Καθαρισμός</Button></div>
         </header>
 
         {!started && <section className="space-y-5">
@@ -94,7 +114,7 @@ export default function FantasyDraft() {
               <div className="flex gap-1"><Button variant="ghost" size="icon" aria-label={`Μετακίνηση ${team.name} πάνω`} disabled={index === 0} onClick={() => reorder(index, -1)}><ArrowUp /></Button><Button variant="ghost" size="icon" aria-label={`Μετακίνηση ${team.name} κάτω`} disabled={index === teams.length - 1} onClick={() => reorder(index, 1)}><ArrowDown /></Button><Button variant="ghost" size="icon" className="ml-auto" aria-label={`Αφαίρεση ${team.name}`} disabled={teams.length <= 2} onClick={() => setTeams(teams.filter(t => t.id !== team.id))}><X /></Button></div>
             </div>;
           })}</div>
-          <div className="flex flex-wrap gap-4 items-end border-b pb-6"><label className="space-y-2 text-sm"><span className="block text-muted-foreground">Παιχνίδια ανά ομάδα</span><Input type="number" aria-label="Παιχνίδια ανά ομάδα" min={1} value={rounds} className="w-24" onChange={e => setRounds(normalizeDraftRounds(e.target.value))} /></label><Button onClick={() => setStarted(true)} disabled={isPending || isError || games.length === 0 || teams.some(t => !t.name.trim())}><WandSparkles />Έναρξη draft</Button><span className="text-sm text-muted-foreground pb-2">{games.length} υποψήφια · {totalPicks} επιλογές</span>{!isPending && !isError && games.length < totalPicks && <span className="text-sm text-muted-foreground w-full">Οι υποψηφιότητες δεν επαρκούν για όλες τις επιλογές· ο αριθμός ανά ομάδα δεν μειώνεται.</span>}</div>
+          <div className="flex flex-wrap gap-4 items-end border-b pb-6"><label className="space-y-2 text-sm"><span className="block text-muted-foreground">Παιχνίδια ανά ομάδα</span><Input type="number" aria-label="Παιχνίδια ανά ομάδα" min={1} value={rounds} className="w-24" onChange={e => setRounds(normalizeDraftRounds(e.target.value))} /></label><Button onClick={() => setStarted(true)} disabled={!draftReady || isPending || isError || games.length === 0 || teams.some(t => !t.name.trim())}><WandSparkles />Έναρξη draft</Button><span className="text-sm text-muted-foreground pb-2">{games.length} υποψήφια · {totalPicks} επιλογές</span>{!isPending && !isError && games.length < totalPicks && <span className="text-sm text-muted-foreground w-full">Οι υποψηφιότητες δεν επαρκούν για όλες τις επιλογές· ο αριθμός ανά ομάδα δεν μειώνεται.</span>}</div>
         </section>}
 
         {started && <>

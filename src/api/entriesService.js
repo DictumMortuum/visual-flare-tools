@@ -14,16 +14,23 @@ export async function listEntries(tool, userIdentifier) {
   return Array.isArray(body) ? body.filter(e => e.tool === tool && e.user_identifier === userIdentifier) : [];
 }
 
+// Writes must not treat a missing endpoint or record as success; empty bodies are fine.
+async function write(response, label) {
+  if (!response.ok) throw new Error(`${label}: HTTP ${response.status}`);
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
+}
+
 export async function createEntry(entry) {
-  return parse(await fetch(API, { method: 'POST', body: JSON.stringify(entry) }), 'Αποθήκευση');
+  return write(await fetch(API, { method: 'POST', body: JSON.stringify(entry) }), 'Αποθήκευση');
 }
 
 export async function updateEntry(id, entry) {
-  return parse(await fetch(`${API}/${id}`, { method: 'PUT', body: JSON.stringify(entry) }), 'Επεξεργασία');
+  return write(await fetch(`${API}/${id}`, { method: 'PUT', body: JSON.stringify(entry) }), 'Επεξεργασία');
 }
 
 export async function deleteEntry(id) {
-  return parse(await fetch(`${API}/${id}`, { method: 'DELETE' }), 'Διαγραφή');
+  return write(await fetch(`${API}/${id}`, { method: 'DELETE' }), 'Διαγραφή');
 }
 
 export async function listAllEntries(tool) {

@@ -173,3 +173,17 @@
 .confession-nav { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 9999px; color: hsl(var(--card-frame)); background: hsl(var(--card-paper) / 0.7); }
 .confession-nav:disabled { opacity: 0.3; }
 .confession-count { position: absolute; bottom: 1.5rem; font-family: 'GFS Didot', serif; letter-spacing: 0.3em; color: hsl(var(--card-frame)); }
+
+  .ep-stage { flex-direction: column; overflow-y: auto; }
+.ep-title { font-family: 'Noto Serif Display', serif; font-style: italic; font-size: clamp(2.5rem, 6vw, 5rem); text-align: center; color: hsl(var(--card-ink)); }
+.ep-timer { font-family: 'GFS Didot', serif; font-size: clamp(4rem, 12vw, 9rem); letter-spacing: 0.08em; font-variant-numeric: tabular-nums; color: hsl(var(--card-ink)); }
+.ep-column { max-width: none; width: 100%; min-height: auto; border-width: 0.6rem; justify-content: flex-start; text-align: left; gap: 1rem; padding: 1.5rem; padding: 1.5rem; align-items: stretch; gap: 1rem; }
+.ep-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.5rem; border-radius: 0.4rem; font-size: 0.95rem; }
+.ep-highlight { background: rgba(201, 162, 39, 0.25); outline: 2px solid rgba(201, 162, 39, 0.8); }
+.ep-score { font-family: 'GFS Didot', serif; font-size: 2.75rem; line-height: 1.1; margin-top: 0.25rem; }
+.ep-panel { position: fixed; left: 1.5rem; top: 5rem; z-index: 20; width: min(22rem, calc(100vw - 3rem)); display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; background: #fffdf8; border: 1px solid rgba(31, 42, 77, 0.25); border-radius: 0.75rem; box-shadow: 0 12px 32px rgba(0,0,0,0.15); color: #1f2a4d; }
+.ep-line { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; }
+.ep-chip { padding: 0.35rem 0.7rem; border: 1px solid rgba(31, 42, 77, 0.3); border-radius: 999px; font-size: 0.85rem; }
+.ep-chip-on { background: #1f2a4d; color: #fffdf8; }
+.ep-input { border: 1px solid rgba(31, 42, 77, 0.3); border-radius: 0.4rem; padding: 0.15rem 0.4rem; background: transparent; }
+
