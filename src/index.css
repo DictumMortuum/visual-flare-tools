@@ -189,3 +189,44 @@
 .ep-chip-on { background: #1f2a4d; color: #fffdf8; }
 .ep-input { border: 1px solid rgba(31, 42, 77, 0.3); border-radius: 0.4rem; padding: 0.15rem 0.4rem; background: transparent; }
 
+
+/* Wishlist */
+@layer components {
+  .wishlist-hero {
+    @apply rounded-2xl border p-5 sm:p-7;
+    background:
+      linear-gradient(135deg, hsl(var(--nord-frost-2) / 0.18), hsl(var(--nord-purple) / 0.14)),
+      hsl(var(--card));
+  }
+  .wishlist-avatar {
+    @apply inline-flex items-center justify-center rounded-full font-bold;
+    background: linear-gradient(135deg, hsl(var(--nord-frost-3)), hsl(var(--nord-frost-4)));
+    color: hsl(var(--background));
+  }
+  .wishlist-stat {
+    @apply rounded-xl border bg-background/70 px-4 py-3;
+  }
+  .wishlist-stat-available { border-color: hsl(var(--nord-green) / 0.6); }
+  .wishlist-stat-reserved { border-color: hsl(var(--nord-yellow) / 0.7); }
+  .wishlist-chip {
+    @apply inline-flex items-center gap-2 rounded-full border bg-card py-1 pl-1 pr-3 text-sm transition-colors;
+  }
+  .wishlist-chip:hover { border-color: hsl(var(--nord-frost-3)); }
+  .wishlist-chip-active {
+    border-color: hsl(var(--nord-frost-4));
+    background: hsl(var(--nord-frost-3) / 0.18);
+  }
+  .wishlist-chip-count {
+    @apply rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground;
+  }
+  .wishlist-card {
+    @apply flex flex-col overflow-hidden rounded-2xl transition-shadow hover:shadow-lg;
+  }
+  .wishlist-card-reserved img { @apply opacity-60 grayscale; }
+  .wishlist-badge {
+    @apply absolute left-3 top-3 rounded-full px-2.5 py-1 text-xs font-semibold shadow-sm;
+    color: hsl(222 47% 11%);
+  }
+  .wishlist-badge-available { background: hsl(var(--nord-green)); }
+  .wishlist-badge-reserved { background: hsl(var(--nord-yellow)); }
+}
