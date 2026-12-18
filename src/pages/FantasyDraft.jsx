@@ -15,7 +15,7 @@ const CURRENT_YEAR = new Date().getFullYear();
 const initialTeams = () => HOUSES.map((name, house) => ({ id: house, name, house }));
 const restoreEntry = entry => entry?.data?.state ? restoreDraftState(JSON.stringify(entry.data.state)) : null;
 
-export default function FantasyDraft() {
+export default function FantasyDraft({ embedded = false }) {
   const [params] = useSearchParams();
   const requestedYear = Number(params.get('year'));
   const [year, setYear] = useState(requestedYear >= 2025 && requestedYear <= CURRENT_YEAR ? requestedYear : CURRENT_YEAR);
@@ -114,9 +114,9 @@ export default function FantasyDraft() {
   if (!user?.user_id) return <div className="container py-16 text-center space-y-4"><h1 className="text-3xl font-serif">Fantasy Draft</h1><Button asChild><Link to="/login">Σύνδεση</Link></Button></div>;
 
   return (
-    <div className="fantasy-draft min-h-screen">
+    <div className={`fantasy-draft ${embedded ? '' : 'min-h-screen'}`}>
       <div className="container py-6 md:py-10 space-y-8">
-        <Button asChild variant="ghost" size="sm"><Link to="/tools/eurovision-nomination"><ArrowLeft />Eurovision</Link></Button>
+        {!embedded && <Button asChild variant="ghost" size="sm"><Link to="/tools/eurovision-nomination"><ArrowLeft />Eurovision</Link></Button>}
         <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between border-b pb-8">
           <div><div className="flex items-center gap-2 text-sm text-muted-foreground mb-3"><WandSparkles className="h-4 w-4" />EUROVISION · {year}</div><h1 className="font-serif text-4xl md:text-5xl">Fantasy Draft</h1><p className="text-muted-foreground mt-3">Το κύπελλο των τεσσάρων φατριών</p></div>
           <div className="flex flex-wrap items-center gap-3"><span className="text-xs text-muted-foreground">{!draftReady ? 'Φόρτωση αποθηκευμένου draft…' : storageError ? 'Η πρόοδος δεν αποθηκεύτηκε' : saving ? 'Αποθήκευση…' : 'Αποθηκεύτηκε στον server'}</span><select aria-label="Έτος Eurovision" value={year} disabled={started} onChange={e => setYear(Number(e.target.value))} className="h-10 rounded-md border bg-background px-3">{Array.from({ length: CURRENT_YEAR - 2024 }, (_, i) => CURRENT_YEAR - i).map(y => <option key={y}>{y}</option>)}</select><Button variant="outline" size="sm" onClick={clearDraft}><Trash2 />Καθαρισμός</Button></div>

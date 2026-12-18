@@ -81,7 +81,7 @@ export const removePick = (picks, id) => picks.filter(p => p.id !== id);
 export function houseScores(teams, picks, results) {
   const votes = new Map();
   for (const list of Object.values(results || {})) {
-    for (const game of Array.isArray(list) ? list : []) votes.set(Number(game.boardgame_id), Number(game.votes) || 0);
+    for (const game of Array.isArray(list) ? list : []) { const id = Number(game.boardgame_id); votes.set(id, (votes.get(id) || 0) + (Number(game.votes) || 0)); }
   }
   return teams.map((team, index) => ({
     ...team,
