@@ -426,7 +426,6 @@ const EurovisionNomination = () => {
             </p>
           </div>
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Έτος">
-            <Button asChild variant="outline"><Link to={`/eurovision/fantasy-draft?year=${year}`}><Crown />Fantasy Draft</Link></Button>
             {isAdmin(user?.email) && <Button asChild variant="outline"><Link to={`/eurovision/present?year=${year}`}><Trophy />Παρουσίαση αποτελεσμάτων</Link></Button>}
             {YEARS.map(y => (
               <button key={y} onClick={() => setYear(y)} aria-pressed={y === year}
