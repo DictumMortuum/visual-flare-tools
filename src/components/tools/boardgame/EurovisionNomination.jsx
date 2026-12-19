@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Trophy, Search, X, GripVertical, Plus, RefreshCw, History, Users, PartyPopper, Scale, Crown, ChevronUp, ChevronDown, Check } from "lucide-react";
+import { Trophy, Search, X, GripVertical, Plus, RefreshCw, History, Users, PartyPopper, Scale, Crown, ChevronUp, ChevronDown, Check, Lock } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
@@ -13,6 +13,7 @@ import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSe
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import useConfig from '../../../hooks/useConfig';
+import { isParticipationOpen } from '../../../lib/eurovisionConfig';
 import { Link } from 'react-router-dom';
 import { getNominations } from '@/api/eurovisionService';
 import { isAdmin } from '@/lib/admin';
@@ -177,7 +178,9 @@ const EurovisionNomination = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [mobileCategory, setMobileCategory] = useState('partyGame');
   const isArchive = year !== CURRENT_YEAR;
-  const { value: EUROVISION_SHOW_VOTES_LIST } = useConfig(!!user?.user_id, "EUROVISION_SHOW_VOTES_LIST");
+  const { value: EUROVISION_SHOW_VOTES_LIST, data: configs } = useConfig(!!user?.user_id, "EUROVISION_SHOW_VOTES_LIST", { live: true });
+  const participationOpen = isParticipationOpen(configs);
+  const canNominate = !isArchive && participationOpen;
   const [rankings, setRankings] = useState({
     partyGame: [],
     midWeight: [],
@@ -230,6 +233,7 @@ const EurovisionNomination = () => {
   const saveNominationMutation = useMutation({
     mutationFn: async ({ category, game }) => {
       if (!user?.user_id) throw new Error('Not authenticated');
+      if (!canNominate) throw new Error('Οι προτάσεις έχουν κλειδώσει');
 
       const response = await fetch(
         `${import.meta.env.VITE_API_ENDPOINT}/rest/eurovisionparticipations`,
@@ -270,7 +274,7 @@ const EurovisionNomination = () => {
   };
 
   const handleRemoveNomination = async (id, category) => {
-    if (!user?.user_id) return;
+    if (!user?.user_id || !canNominate) return;
 
     try {
       const response = await fetch(
@@ -388,6 +392,9 @@ const EurovisionNomination = () => {
     }
   }, [EUROVISION_SHOW_VOTES_LIST, isArchive])
 
+  // Nominations got locked while the picker was open: close it.
+  React.useEffect(() => { if (!canNominate) setIsAddGameDialogOpen(false); }, [canNominate]);
+
   React.useEffect(() => { setRankings({ partyGame: [], midWeight: [], heavyWeight: [] }); }, [year]);
 
   const categories = {
@@ -456,6 +463,11 @@ const EurovisionNomination = () => {
             </TabsList>
 
             <TabsContent value="nominate" className="mt-6">
+              {!isArchive && !participationOpen && (
+                <p role="status" className="mb-4 flex items-center gap-2 rounded-xl border bg-muted px-4 py-3 text-sm text-muted-foreground">
+                  <Lock className="h-4 w-4 shrink-0" />Οι προτάσεις έχουν κλειδώσει, δεν μπορείς πλέον να τις αλλάξεις.
+                </p>
+              )}
               <div className="grid gap-4 md:grid-cols-3">
               {Object.entries(categories).map(([key, title]) => {
                 const nomination = myNominationsByCategory[key];
@@ -474,7 +486,7 @@ const EurovisionNomination = () => {
                       <div className="flex-1 flex flex-col px-4 pb-4 gap-3">
                         <div className="relative">
                           <img src={nomination.boardgame?.square200 || '/placeholder.svg'} alt={nomination.boardgame?.name} className="w-full aspect-square object-cover rounded-xl" />
-                          {!isArchive && (
+                          {canNominate && (
                             <Button variant="secondary" size="icon" aria-label="Αφαίρεση πρότασης" className="absolute top-2 right-2 rounded-full shadow" onClick={() => handleRemoveNomination(nomination.id, key)}>
                               <X className="w-4 h-4" />
                             </Button>
@@ -493,7 +505,7 @@ const EurovisionNomination = () => {
                       </div>
                     ) : (
                       <div className="flex-1 px-4 pb-4">
-                        {isArchive ? (
+                        {!canNominate ? (
                           <div className="flex items-center justify-center aspect-square rounded-xl border-2 border-dashed text-sm text-muted-foreground">Καμία πρόταση</div>
                         ) : (
                           <button onClick={() => openAddGameDialog(key)} className="w-full flex flex-col items-center justify-center gap-2 aspect-square rounded-xl border-2 border-dashed text-muted-foreground hover:border-primary hover:text-primary transition-colors">
