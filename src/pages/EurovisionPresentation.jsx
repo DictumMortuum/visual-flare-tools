@@ -117,6 +117,7 @@ export default function EurovisionPresentation() {
   const config = useConfig(allowed, 'EUROVISION_SHOW_VOTES_LIST');
   const configs = Array.isArray(config.data) ? config.data : [];
   const showVotes = configs.find(c => c.config === 'EUROVISION_SHOW_VOTES_LIST');
+  const participationOpen = configs.find(c => c.config === 'EUROVISION_PARTICIPATION_OPEN');
   const highlight = configs.find(c => c.config === 'EUROVISION_HIGHLIGHT');
   // Highlighting follows the presenter chosen on this page, never a value left over in the saved settings.
   const presenter = (spotlight?.email || '').toLowerCase();
@@ -282,6 +283,7 @@ export default function EurovisionPresentation() {
         <div className="flex flex-wrap gap-1">{STAGES.map(([k, t]) => <button key={k} aria-pressed={stage === k} className={`ep-chip ${stage === k ? 'ep-chip-on' : ''}`} onClick={() => setParam('stage', k)}>{t}</button>)}</div>
         <label className="ep-line">Έτος<input type="number" className="ep-input w-20" value={year} onChange={e => setParam('year', e.target.value)} /></label>
         <label className="ep-line"><input type="checkbox" checked={!!showVotes?.value} disabled={!showVotes || configMutation.isPending} onChange={e => configMutation.mutate({ cfg: showVotes, changes: { value: e.target.checked } })} />Ανοιχτή ψηφοφορία</label>
+        <label className="ep-line"><input type="checkbox" checked={!!participationOpen?.value} disabled={!participationOpen || configMutation.isPending} onChange={e => configMutation.mutate({ cfg: participationOpen, changes: { value: e.target.checked } })} />Ανοιχτές υποψηφιότητες</label>
         <label className="ep-line"><input type="checkbox" checked={polling} onChange={e => setPolling(e.target.checked)} />Αυτόματη ανανέωση (30″)</label>
         <button className="ep-chip" onClick={refreshAll}><RefreshCw className="h-4 w-4 inline mr-1" />Ανανέωση τώρα</button>
         {spotlight && <button className="ep-chip" onClick={endPresentation}>Τέλος παρουσίασης</button>}
