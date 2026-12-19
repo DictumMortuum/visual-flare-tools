@@ -10,6 +10,7 @@ import { isAdmin } from '@/lib/admin';
 import useConfig from '@/hooks/useConfig';
 import { getResults, getVoters, setVoteIncluded, updateConfig } from '@/api/eurovisionAdminService';
 import { getLatestDraft } from '@/api/fantasyDraftService';
+import { getNominations } from '@/api/eurovisionService';
 import { houseScores } from '@/lib/fantasyDraft';
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -62,12 +63,11 @@ function GameModal({ game, onClose }) {
   </div>;
 }
 
-// Round cover with the category above the title; used for the presenter's nominations and their 12-pointers.
-function Medal({ name, img, label, badge }) {
+// Round cover with the category above the title for the presenter's nominations.
+function Medal({ name, img, label }) {
   return <figure className="flex flex-col items-center gap-3 w-44">
     <div className="relative">
       {img ? <img src={img} alt={name} className="w-32 h-32 rounded-full object-cover ring-4 ring-[hsl(var(--card-gold))] shadow-lg" /> : <div className="w-32 h-32 rounded-full bg-muted ring-4 ring-[hsl(var(--card-gold))]" />}
-      {badge && <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-[hsl(var(--card-gold))] px-3 py-0.5 text-sm font-bold text-white shadow">{badge}</span>}
     </div>
     <span className="text-xs font-semibold uppercase tracking-widest opacity-60">{label}</span>
     <figcaption className="font-serif text-lg leading-tight text-center break-words">{name}</figcaption>
@@ -124,7 +124,9 @@ export default function EurovisionPresentation() {
   const stageIndex = STAGES.findIndex(([k]) => k === stage);
 
   const results = useQuery({ queryKey: ['eurovision', 'results', year], queryFn: () => getResults(year), ...live, enabled: allowed && stage === 'results' });
-  const voters = useQuery({ queryKey: ['eurovision', 'voters', year], queryFn: () => getVoters(year), ...live, enabled: allowed && panel });
+  const voters = useQuery({ queryKey: ['eurovision', 'voters', year], queryFn: () => getVoters(year), ...live, enabled: allowed && panel && stage === 'results' });
+  const nominations = useQuery({ queryKey: ['nominations', year], queryFn: () => getNominations(year), ...live, enabled: allowed && (stage === 'nominations' || panel) });
+  const participants = useMemo(() => [...new Set((nominations.data || []).map(n => n.email).filter(Boolean))].map(email => ({ email })), [nominations.data]);
   const draft = useQuery({ queryKey: ['entries', 'fantasy_draft', 'latest', year], queryFn: () => getLatestDraft(year), ...live, enabled: allowed && stage === 'results' });
 
   const configMutation = useMutation({
@@ -135,14 +137,14 @@ export default function EurovisionPresentation() {
     mutationFn: ({ vote, included }) => setVoteIncluded(vote, included),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['eurovision', 'voters', year] }); queryClient.invalidateQueries({ queryKey: ['eurovision', 'results', year] }); },
   });
-  const refreshAll = () => ['config', 'eurovision', 'entries'].forEach(k => queryClient.invalidateQueries({ queryKey: [k] }));
+  const refreshAll = () => ['config', 'eurovision', 'entries', 'nominations'].forEach(k => queryClient.invalidateQueries({ queryKey: [k] }));
 
-  // Make a voter the presenter: highlight their games and show their nominations and votes.
+  // Present nominations independently of whether the participant has submitted votes.
   const present = async voter => {
-    const res = await queryClient.fetchQuery({ queryKey: ['eurovision', 'results', year], queryFn: () => getResults(year) });
+    const list = await queryClient.fetchQuery({ queryKey: ['nominations', year], queryFn: () => getNominations(year) });
     const mail = voter.email.toLowerCase();
-    const nominated = COLUMNS.flatMap(([key, title]) => (res?.[key] || []).filter(g => (g.email || []).some(e => e.toLowerCase() === mail)).map(g => ({ ...g, column: title })));
-    setSpotlight({ vote: voter, email: voter.email, nominated, votes: voter.votes || {} });
+    const nominated = COLUMNS.flatMap(([key, title]) => list.filter(g => g.category === key && g.email?.toLowerCase() === mail).map(g => ({ ...g, flag: g.boardgame?.square200, column: title })));
+    setSpotlight({ vote: stage === 'results' ? voter : null, email: voter.email, nominated, votes: stage === 'results' ? voter.votes || {} : {} });
     setDrawer(false);
     setModal(true);
     if (highlight) configMutation.mutate({ cfg: highlight, changes: { txt: voter.email, value: true } });
@@ -154,7 +156,9 @@ export default function EurovisionPresentation() {
   const pickRandom = async () => {
     setPicking(true);
     try {
-      const list = await queryClient.fetchQuery({ queryKey: ['eurovision', 'voters', year], queryFn: () => getVoters(year) });
+      const list = stage === 'results'
+        ? await queryClient.fetchQuery({ queryKey: ['eurovision', 'voters', year], queryFn: () => getVoters(year) })
+        : [...new Set((await queryClient.fetchQuery({ queryKey: ['nominations', year], queryFn: () => getNominations(year) })).map(n => n.email).filter(Boolean))].map(email => ({ email }));
       const pool = list.filter(v => v.email && v.email.toLowerCase() !== presenter);
       const chosen = (pool.length ? pool : list)[Math.floor(Math.random() * (pool.length || list.length))];
       if (chosen) await present(chosen);
@@ -204,16 +208,11 @@ export default function EurovisionPresentation() {
             <h3 className="confession-sign text-center">Οι επιλογές</h3>
             {spotlight.nominated.length > 0 ? <div className="flex flex-wrap justify-center gap-10">{spotlight.nominated.map(g => <Medal key={g.boardgame_id} name={gameName(g)} img={g.flag} label={g.column} />)}</div> : <p className="text-center text-sm opacity-60">Χωρίς προτάσεις</p>}
           </section>
-          <section className="w-full space-y-5" aria-label="Τα δωδεκάρια του παρουσιαστή">
-            <h3 className="confession-sign text-center">Τα δωδεκάρια</h3>
-            <div className="flex flex-wrap justify-center gap-10">{COLUMNS.map(([key, title]) => {
-              const g = Array.isArray(spotlight.votes[key]) ? spotlight.votes[key][0] : null;
-              return g ? <Medal key={key} name={gameName(g)} img={g.boardgame?.square200} label={title} badge="12" /> : <Medal key={key} name="Χωρίς ψήφο" label={title} />;
-            })}</div>
-          </section>
           <div className="mt-auto flex flex-wrap justify-center gap-3">
-            <button className="ep-chip !text-lg !px-6 !py-3 inline-flex items-center gap-2" onClick={() => setDrawer(true)}><ListOrdered className="h-5 w-5" />Όλες οι ψήφοι</button>
-            <button className="ep-chip ep-chip-on !text-lg !px-8 !py-3" onClick={countVotes}>Καταμέτρηση ψήφων</button>
+            {spotlight.vote ? <>
+              <button className="ep-chip !text-lg !px-6 !py-3 inline-flex items-center gap-2" onClick={() => setDrawer(true)}><ListOrdered className="h-5 w-5" />Όλες οι ψήφοι</button>
+              <button className="ep-chip ep-chip-on !text-lg !px-8 !py-3" onClick={countVotes}>Καταμέτρηση ψήφων</button>
+            </> : <button className="ep-chip ep-chip-on !text-lg !px-8 !py-3" onClick={endPresentation}>Τέλος παρουσίασης</button>}
           </div>
         </div>
         <Sheet open={drawer} onOpenChange={setDrawer}>
@@ -236,6 +235,14 @@ export default function EurovisionPresentation() {
       </div> : stage !== 'results' ? <div className="space-y-10">
         <h1 className="ep-title">{stage === 'nominations' ? `Υποψηφιότητες ${year}` : `Ψηφοφορία ${year}`}</h1>
         <Timer key={stage} />
+        {stage === 'nominations' && <section className="max-w-4xl px-4 space-y-5 text-center" aria-label="Παρουσίαση επιλογών">
+          <h2 className="confession-sign">Παρουσίαση επιλογών</h2>
+          <p className="opacity-70">Επίλεξε συμμετέχοντα για να παρουσιάσει τα παιχνίδια του πριν αρχίσει η ψηφοφορία.</p>
+          {nominations.isPending ? <p>Φόρτωση συμμετεχόντων…</p> : nominations.isError ? <p>Δεν φορτώθηκαν οι συμμετέχοντες</p> : <div className="flex flex-wrap justify-center gap-3">
+            {participants.map(p => <button key={p.email} className="ep-chip" title={p.email} onClick={() => present(p)}>{prettyName(p.email)}</button>)}
+            {participants.length === 0 && <p>Δεν υπάρχουν υποψηφιότητες για το {year}</p>}
+          </div>}
+        </section>}
       </div> : <div className="w-full max-w-6xl space-y-10 pt-16 pb-24">
         <h1 className="ep-title">Eurovision {year}</h1>
         {spotlight && <div className="flex flex-wrap items-center justify-center gap-3">
@@ -289,13 +296,13 @@ export default function EurovisionPresentation() {
         {spotlight && <button className="ep-chip" onClick={endPresentation}>Τέλος παρουσίασης</button>}
         {configMutation.isError && <p className="text-sm text-red-700">Η ρύθμιση δεν αποθηκεύτηκε</p>}
         <div className="space-y-1 max-h-72 overflow-y-auto">
-          <p className="text-xs uppercase tracking-widest opacity-60">Ψηφοφόροι · παρουσιαστής · καταμέτρηση</p>
-          {voters.isPending && <p className="text-sm">Φόρτωση…</p>}
-          {voters.isError && <p className="text-sm">Δεν φορτώθηκαν</p>}
-          {voters.data?.length === 0 && <p className="text-sm">Δεν υπάρχουν ψήφοι για το {year}</p>}
-          {voters.data?.map(v => <div key={v.id} className="ep-line justify-between">
+          <p className="text-xs uppercase tracking-widest opacity-60">{stage === 'results' ? 'Ψηφοφόροι · παρουσιαστής · καταμέτρηση' : 'Συμμετέχοντες · παρουσίαση επιλογών'}</p>
+          {(stage === 'results' ? voters : nominations).isPending && <p className="text-sm">Φόρτωση…</p>}
+          {(stage === 'results' ? voters : nominations).isError && <p className="text-sm">Δεν φορτώθηκαν</p>}
+          {(stage === 'results' ? voters.data : participants)?.length === 0 && <p className="text-sm">Δεν υπάρχουν συμμετέχοντες για το {year}</p>}
+          {(stage === 'results' ? voters.data : participants)?.map(v => <div key={v.email} className="ep-line justify-between">
             <button className={`text-left truncate flex-1 ${v.email.toLowerCase() === presenter ? 'font-bold underline' : ''}`} title="Ορισμός ως παρουσιαστής" onClick={() => present(v)}>{v.email}</button>
-            <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={!!v.included} disabled={includeMutation.isPending} onChange={e => includeMutation.mutate({ vote: v, included: e.target.checked })} />μετράει</label>
+            {stage === 'results' && <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={!!v.included} disabled={includeMutation.isPending} onChange={e => includeMutation.mutate({ vote: v, included: e.target.checked })} />μετράει</label>}
           </div>)}
         </div>
       </aside>}
