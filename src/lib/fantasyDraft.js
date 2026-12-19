@@ -77,13 +77,14 @@ export function draftGame(picks, games, id, teamCount, rounds) {
 }
 
 export const removePick = (picks, id) => picks.filter(p => p.id !== id);
+// Results show only the four original teams, without changing the saved draft.
 // Total votes per team: sum of the votes of every game the team drafted, across all categories.
 export function houseScores(teams, picks, results) {
   const votes = new Map();
   for (const list of Object.values(results || {})) {
     for (const game of Array.isArray(list) ? list : []) { const id = Number(game.boardgame_id); votes.set(id, (votes.get(id) || 0) + (Number(game.votes) || 0)); }
   }
-  return teams.map((team, index) => ({
+  return teams.slice(0, HOUSES.length).map((team, index) => ({
     ...team,
     score: picks.filter(p => p.team === index).reduce((sum, p) => sum + (votes.get(p.id) || 0), 0),
   }));

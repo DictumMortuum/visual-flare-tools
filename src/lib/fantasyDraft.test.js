@@ -58,6 +58,16 @@ test('house score sums the votes of drafted games across categories', () => {
 });
 
 const rmGames = [1, 2, 3, 4, 5].map(id => ({ id, name: `G${id}` }));
+test('Results show only the four original teams even when eight teams are saved', () => {
+  const teams = Array.from({ length: 8 }, (_, id) => ({ id, name: id < 4 ? HOUSES[id] : `Team ${id + 1}`, house: id % 4 }));
+  const picks = teams.map((_, team) => ({ id: team + 1, team }));
+  const results = { partyGame: picks.map(p => ({ boardgame_id: p.id, votes: (p.team + 1) * 12 })) };
+  const scores = houseScores(teams, picks, results);
+  assert.deepEqual(scores.map(t => t.name), HOUSES);
+  assert.deepEqual(scores.map(t => t.score), [12, 24, 36, 48]);
+  assert.equal(teams.length, 8);
+  assert.equal(picks.length, 8);
+});
 test('A team whose pick is removed picks again before the draft moves on', () => {
   let picks = [];
   for (const id of [1, 2, 3]) picks = draftGame(picks, rmGames, id, 2, 2);
