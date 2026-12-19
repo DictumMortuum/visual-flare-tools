@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Trophy, Search, X, GripVertical, Plus, RefreshCw, History, Users, PartyPopper, Scale, Crown } from "lucide-react";
+import { Trophy, Search, X, GripVertical, Plus, RefreshCw, History, Users, PartyPopper, Scale, Crown, ChevronUp, ChevronDown, Check } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
@@ -112,15 +112,16 @@ const getEurovisionPoints = (position) => {
   return position <= 10 ? pointsMap[position - 1] : 0;
 };
 
-const SortableNominationCard = ({ nomination, rank }) => {
+const SortableNominationCard = ({ nomination, rank, index, total, onMove, readOnly }) => {
   const {
     attributes,
     listeners,
     setNodeRef,
+    setActivatorNodeRef,
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: nomination.id });
+  } = useSortable({ id: nomination.id, disabled: readOnly });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -136,24 +137,31 @@ const SortableNominationCard = ({ nomination, rank }) => {
     <div 
       ref={setNodeRef} 
       style={style} 
-      className="touch-none"
-      {...attributes}
-      {...listeners}
+      className={`relative ${isDragging ? 'z-20' : ''}`}
     >
-      <div className="group flex items-center gap-3 p-2 pr-3 rounded-xl border bg-card cursor-grab active:cursor-grabbing hover:shadow-md hover:border-primary/30 transition-all">
-        <div className="flex flex-col items-center justify-center w-12 h-12 rounded-lg font-black text-foreground flex-shrink-0" style={{ background: `hsl(${pointColor(rank)})` }}>
+      <div className={`group rounded-xl border bg-card p-2 sm:pr-3 ${isDragging ? 'shadow-xl border-primary' : 'hover:border-primary/30'}`}>
+        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex flex-col items-center justify-center w-10 h-12 sm:w-12 rounded-lg font-black text-foreground flex-shrink-0" style={{ background: `hsl(${pointColor(rank)})` }}>
           <span className="text-lg leading-none">{rank || '–'}</span>
-          <span className="text-[9px] uppercase tracking-wider opacity-70">pts</span>
+          <span className="text-[9px] uppercase tracking-wider opacity-70">βαθμοί</span>
         </div>
         <img src={nomination.boardgame?.square200 || '/placeholder.svg'} alt={nomination.boardgame?.name} className="w-14 h-14 object-cover rounded-lg flex-shrink-0" />
         <div className="flex-1 min-w-0">
-          <h4 className="font-semibold truncate">{nomination.boardgame?.name}</h4>
+          <h4 className="font-semibold text-sm sm:text-base leading-snug break-words">{nomination.boardgame?.name}</h4>
           <div className="flex flex-wrap items-center gap-1.5 mt-1 text-xs text-muted-foreground">
             {nomination.boardgame?.year ? <span className="px-2 py-0.5 rounded-full bg-muted font-medium">{nomination.boardgame.year}</span> : null}
-            <span className="truncate">{emails.map(e => e.split('@')[0]).join(', ')}</span>
+            <span className="truncate">{emails.filter(Boolean).map(e => e.split('@')[0]).join(', ')}</span>
           </div>
         </div>
-        <GripVertical className="w-5 h-5 text-muted-foreground/50 group-hover:text-muted-foreground flex-shrink-0" />
+        {!readOnly && <Button ref={setActivatorNodeRef} variant="ghost" size="icon" className="touch-none shrink-0 h-11 w-8 sm:w-11 cursor-grab active:cursor-grabbing" {...attributes} {...listeners} aria-label={`Σύρε το ${nomination.boardgame?.name}`}><GripVertical /></Button>}
+        </div>
+        {!readOnly && <div className="mt-2 flex items-center justify-between border-t pt-2 sm:hidden">
+          <span className="text-xs text-muted-foreground">Θέση {index + 1} / {total}</span>
+          <div className="flex gap-2">
+            <Button variant="outline" size="icon" className="h-11 w-11 rounded-lg" disabled={index === 0} onClick={() => onMove(index - 1)} aria-label={`Ανέβασε το ${nomination.boardgame?.name}`}><ChevronUp /></Button>
+            <Button variant="outline" size="icon" className="h-11 w-11 rounded-lg" disabled={index === total - 1} onClick={() => onMove(index + 1)} aria-label={`Κατέβασε το ${nomination.boardgame?.name}`}><ChevronDown /></Button>
+          </div>
+        </div>}
       </div>
     </div>
   );
@@ -167,6 +175,7 @@ const EurovisionNomination = () => {
   const [currentCategory, setCurrentCategory] = useState(null);
   const [year, setYear] = useState(CURRENT_YEAR);
   const [refreshing, setRefreshing] = useState(false);
+  const [mobileCategory, setMobileCategory] = useState('partyGame');
   const isArchive = year !== CURRENT_YEAR;
   const { value: EUROVISION_SHOW_VOTES_LIST } = useConfig(!!user?.user_id, "EUROVISION_SHOW_VOTES_LIST");
   const [rankings, setRankings] = useState({
@@ -288,11 +297,12 @@ const EurovisionNomination = () => {
   const handleDragEnd = (event, category) => {
     const { active, over } = event;
 
-    if (active.id !== over?.id) {
+    if (over && active.id !== over.id) {
       setRankings((prev) => {
         const items = prev[category];
         const oldIndex = items.findIndex(item => item.id === active.id);
         const newIndex = items.findIndex(item => item.id === over.id);
+        if (oldIndex < 0 || newIndex < 0) return prev;
         
         return {
           ...prev,
@@ -411,8 +421,8 @@ const EurovisionNomination = () => {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      <div className="relative overflow-hidden rounded-3xl border bg-card p-6 md:p-10">
+    <div className="space-y-4 sm:space-y-6 max-w-7xl -mx-4 sm:mx-auto">
+      <div className="relative overflow-hidden rounded-3xl border bg-card p-4 sm:p-6 md:p-10">
         <div className="absolute -top-20 -right-20 w-64 h-64 rounded-full blur-3xl opacity-40" style={{ background: 'hsl(var(--nord-purple))' }} />
         <div className="absolute -bottom-24 -left-16 w-64 h-64 rounded-full blur-3xl opacity-30" style={{ background: 'hsl(var(--nord-frost-2))' }} />
         <div className="relative flex flex-col md:flex-row md:items-end md:justify-between gap-6">
@@ -420,7 +430,7 @@ const EurovisionNomination = () => {
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
               <Trophy className="h-3.5 w-3.5" /> Boardgame Eurovision
             </div>
-            <h1 className="text-4xl md:text-5xl font-black tracking-tight">Eurovision {year}</h1>
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight">Eurovision {year}</h1>
             <p className="text-muted-foreground max-w-xl">
               {isArchive ? 'Αρχείο: δες τι πρότεινες και πώς ψήφισες εκείνη τη χρονιά.' : 'Πρότεινε ένα παιχνίδι ανά κατηγορία και βαθμολόγησε τις προτάσεις των άλλων.'}
             </p>
@@ -438,7 +448,7 @@ const EurovisionNomination = () => {
       </div>
 
       <Card className="rounded-3xl">
-        <CardContent className="p-4 md:p-6">
+        <CardContent className="p-3 sm:p-4 md:p-6">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList className="grid w-full grid-cols-2 h-12 rounded-xl">
               <TabsTrigger value="nominate" className="rounded-lg">Οι προτάσεις μου</TabsTrigger>
@@ -499,7 +509,7 @@ const EurovisionNomination = () => {
               </div>
             </TabsContent>
 
-            <TabsContent value="vote" className="space-y-6 mt-6">
+            <TabsContent value="vote" className={`space-y-4 sm:space-y-6 mt-4 sm:mt-6 ${!isArchive ? 'pb-24 sm:pb-0' : ''}`}>
               {nominationsLoading ? (
                 <p>Loading nominations...</p>
               ) : othersNominations.length === 0 ? (
@@ -509,20 +519,26 @@ const EurovisionNomination = () => {
               ) : (
                 <>
                   {!isArchive && (
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/50 p-4 rounded-xl">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/50 p-3 sm:p-4 rounded-xl">
                     <p className="text-sm text-muted-foreground">
-                      Σύρε τα παιχνίδια για να τα κατατάξεις. Η πρώτη θέση παίρνει 12 βαθμούς.
+                      <span className="sm:hidden">Άλλαξε σειρά με τα βελάκια ή σύρε από τη λαβή. </span><span className="hidden sm:inline">Σύρε τα παιχνίδια από τη λαβή για να τα κατατάξεις. </span>Η πρώτη θέση παίρνει 12 βαθμούς.
                     </p>
-                    <Button onClick={handleSaveVotes} disabled={saveVotesMutation.isPending}>Αποθήκευση ψήφων</Button>
+                    <Button className="hidden sm:inline-flex" onClick={handleSaveVotes} disabled={saveVotesMutation.isPending}>Αποθήκευση ψήφων</Button>
                   </div>
                   )}
+                  <div className="sticky top-0 z-10 grid grid-cols-3 gap-1 rounded-xl border bg-card p-1 shadow-sm sm:hidden" role="group" aria-label="Κατηγορία ψηφοφορίας">
+                    {Object.entries(categories).map(([key]) => <Button key={key} variant={mobileCategory === key ? 'default' : 'ghost'} className="h-12 px-1 rounded-lg text-xs" aria-pressed={mobileCategory === key} onClick={() => setMobileCategory(key)}>{key === 'partyGame' ? 'Party' : key === 'midWeight' ? 'Μεσαία' : 'Βαριά'}<span className="opacity-70">{(rankings[key] || []).length}</span></Button>)}
+                  </div>
+                  {!isArchive && <div className="fixed bottom-0 inset-x-0 z-30 border-t bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
+                    <Button className="h-12 w-full rounded-xl" onClick={handleSaveVotes} disabled={saveVotesMutation.isPending}>{saveVotesMutation.isPending ? <RefreshCw className="animate-spin" /> : saveVotesMutation.isSuccess ? <Check /> : null}{saveVotesMutation.isPending ? 'Αποθήκευση…' : 'Αποθήκευση ψήφων'}</Button>
+                  </div>}
                   
                   {Object.entries(categories).map(([key, title]) => {
                     const categoryRankings = rankings[key] || [];
 
                     return (
-                      <div key={key} className="space-y-4">
-                        <h3 className="text-lg font-bold flex items-center gap-2 sticky top-0 bg-card py-2 z-10">
+                      <div key={key} className={`space-y-3 sm:space-y-4 ${mobileCategory === key ? '' : 'hidden sm:block'}`}>
+                        <h3 className="text-lg font-bold flex items-center gap-2 sm:sticky sm:top-0 bg-card py-2 z-10">
                           {React.createElement(CATEGORY_META[key].icon, { className: 'h-5 w-5', style: { color: `hsl(${CATEGORY_META[key].color})` } })}
                           {title}
                         </h3>
@@ -541,14 +557,17 @@ const EurovisionNomination = () => {
                               strategy={verticalListSortingStrategy}
                             >
                               <div
-                                className="space-y-3 touch-none"
-                                style={{ touchAction: 'none' }}
+                                className="space-y-3"
                               >
                                 {categoryRankings.map((nomination, index) => (
                                   <SortableNominationCard
                                     key={nomination.id}
                                     nomination={nomination}
                                     rank={getEurovisionPoints(index + 1)}
+                                    index={index}
+                                    total={categoryRankings.length}
+                                    readOnly={isArchive}
+                                    onMove={target => handleDragEnd({ active: { id: nomination.id }, over: { id: categoryRankings[target]?.id } }, key)}
                                   />
                                 ))}
                               </div>
