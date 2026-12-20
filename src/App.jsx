@@ -47,6 +47,7 @@ const App = () => (
               </Route>
               <Route path="/eurovision-leaderboard" element={<EurovisionLeaderboard />} />
               <Route path="/leaderboard/:year" element={<HistoricLeaderboard />} />
+              <Route path="/eurovision/results" element={<HistoricLeaderboard />} />
               <Route path="/eurovision/present" element={<EurovisionPresentation />} />
               <Route path="/confessions/present" element={<ConfessionsPresentation />} />
               <Route path="/gallery/:year" element={<EventGallery />} />

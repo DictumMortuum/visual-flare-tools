@@ -8,7 +8,7 @@ import FantasyDraft from '@/pages/FantasyDraft.jsx';
 import { UserContext } from '@/context';
 import { isAdmin } from '@/lib/admin';
 import useConfig from '@/hooks/useConfig';
-import { getResults, getVoters, setVoteIncluded, updateConfig } from '@/api/eurovisionAdminService';
+import { getResults, getVoters, setVoteIncluded, updateConfig, getArchivedResults, freezeResults } from '@/api/eurovisionAdminService';
 import { getLatestDraft } from '@/api/fantasyDraftService';
 import { getNominations } from '@/api/eurovisionService';
 import { houseScores } from '@/lib/fantasyDraft';
@@ -128,6 +128,12 @@ export default function EurovisionPresentation() {
   const nominations = useQuery({ queryKey: ['nominations', year], queryFn: () => getNominations(year), ...live, enabled: allowed && (stage === 'nominations' || panel) });
   const participants = useMemo(() => [...new Set((nominations.data || []).map(n => n.email).filter(Boolean))].map(email => ({ email })), [nominations.data]);
   const draft = useQuery({ queryKey: ['entries', 'fantasy_draft', 'latest', year], queryFn: () => getLatestDraft(year), ...live, enabled: allowed && stage === 'results' });
+  const archive = useQuery({ queryKey: ['entries', 'eurovision_results'], queryFn: getArchivedResults, enabled: allowed && stage === 'results' });
+  const frozen = archive.data?.some(e => e.data.year === year);
+  const freezeMutation = useMutation({
+    mutationFn: () => freezeResults(year, user?.email),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['entries', 'eurovision_results'] }),
+  });
 
   const configMutation = useMutation({
     mutationFn: ({ cfg, changes }) => updateConfig(cfg, changes),
@@ -245,6 +251,15 @@ export default function EurovisionPresentation() {
         </section>}
       </div> : <div className="w-full max-w-6xl space-y-10 pt-16 pb-24">
         <h1 className="ep-title">Eurovision {year}</h1>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link className="ep-chip" to={`/leaderboard/${year}`}>Δημόσια αποτελέσματα {year}</Link>
+          <button className="ep-chip ep-chip-on disabled:opacity-40" disabled={year < 2026 || archive.isPending || archive.isError || frozen || freezeMutation.isPending || counting || includeMutation.isPending} onClick={() => {
+            if (window.confirm(`Να παγώσουν τα τρέχοντα καταμετρημένα αποτελέσματα και οι βαθμολογίες φατριών του ${year}; Θα γίνουν δημόσια και δεν θα αντικαθίστανται από αυτή τη σελίδα.`)) freezeMutation.mutate();
+          }}>{frozen ? 'Τα αποτελέσματα έχουν παγώσει' : freezeMutation.isPending ? 'Αποθήκευση…' : 'Οριστικοποίηση αποτελεσμάτων'}</button>
+        </div>
+        {freezeMutation.isError && <p role="alert" className="text-center">{freezeMutation.error.message}</p>}
+        {archive.isError && <p role="alert" className="text-center">Δεν φορτώθηκε το ιστορικό· η οριστικοποίηση είναι προσωρινά μη διαθέσιμη.</p>}
+        {freezeMutation.isSuccess && <p role="status" className="text-center">Το στιγμιότυπο αποθηκεύτηκε στο δημόσιο ιστορικό.</p>}
         {spotlight && <div className="flex flex-wrap items-center justify-center gap-3">
           <span className="confession-sign">Παρουσιάζει · {prettyName(spotlight.email)}</span>
           <button className="ep-chip" onClick={() => setModal(true)}>Προβολή</button>

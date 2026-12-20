@@ -1,10 +1,4 @@
-- [x] Improve BGStats metric cards with Nord-colored backgrounds and aligned, visible icons.
-- [x] Remove the personal statistics view while keeping file selection and pool submission.
-- [x] Add BGStats backup instructions and the provided screenshot.
-- [x] Verify the updated community page and upload selection on desktop and mobile.
-- [x] Add BGG Top 100 tier board with drag-and-drop, search and accessible placement controls.
-- [x] Load and save each user's tier list through extapi, preserving unsaved drafts.
-- [x] Add PNG export (titles instead of covers restricted by BGG), test ranking rules and verify desktop/mobile flows.- [ ] Cut duplicate/focus-triggered backend requests (broken pipes) on Eurovision.
-- [x] Make configuration load instantly from a local cache.
-- [x] Add the Eurovision house-themed fantasy draft and verify snake order, unique picks, and mobile layout.
-- [x] Remove the nomination-based games-per-team cap, add descending game sorting, and preserve/reset browser draft progress.
+# Current tasks
+- [x] Add public, year-specific Eurovision results archive, preserving the 2025 snapshot.
+- [x] Add admin finalization from the presentation using extapi snapshots, without overwriting a frozen year.
+- [x] Verify snapshot isolation, year navigation, gallery return and finalization with test data.
