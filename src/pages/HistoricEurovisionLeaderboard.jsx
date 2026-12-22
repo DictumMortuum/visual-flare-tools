@@ -4,6 +4,7 @@ import { ArrowLeft, Archive, Trophy, LockKeyhole } from 'lucide-react';
 import { getArchivedResults } from '@/api/eurovisionAdminService';
 import { RESULT_CATEGORIES } from '@/lib/eurovisionArchive';
 import data2025 from './2025.json';
+import EventPhotos from '@/components/gallery/EventPhotos';
 
 export default function HistoricEurovisionLeaderboard() {
   const { year: yearParam } = useParams();
@@ -38,6 +39,7 @@ export default function HistoricEurovisionLeaderboard() {
           return <section key={key} aria-label={title} className="rounded-2xl border bg-card overflow-hidden"><h2 className="flex items-center gap-2 border-b p-5 text-xl font-semibold"><Trophy className="h-5 w-5 text-primary" />{title}</h2><ol className="divide-y">{games.map((g, i) => <li key={g.boardgame_id} className={`flex items-center gap-3 p-4 ${i === 0 ? 'bg-primary/5' : ''}`}><span className="w-6 shrink-0 text-center font-bold text-muted-foreground">{i + 1}</span>{g.flag ? <img src={g.flag} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-xl object-cover bg-muted" /> : <div className="h-16 w-16 shrink-0 rounded-xl bg-muted" />}<a className="min-w-0 flex-1 font-semibold break-words hover:underline" href={`https://boardgamegeek.com/boardgame/${g.boardgame_id}`} target="_blank" rel="noreferrer">{g.name}</a><span className="shrink-0 text-right font-bold tabular-nums text-lg">{g.votes}<span className="block text-[10px] font-normal text-muted-foreground">βαθμοί</span></span></li>)}</ol>{games.length === 0 && <p className="p-6 text-muted-foreground">Χωρίς αποτελέσματα</p>}</section>;
         })}</div>
       </>}
+      {validYear && year !== null && <EventPhotos year={year} compact />}
     </div>
   </main>;
 }

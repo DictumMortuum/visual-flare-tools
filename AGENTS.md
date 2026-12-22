@@ -8,3 +8,5 @@
 
 - The Eurovision results presentation (/eurovision/present) is admin-only via src/lib/admin.js and is linked only from the Eurovision tool; it polls the backend only when polling is switched on, to keep request load low.
 - Archive finalized Eurovision public scores as year-keyed `eurovision_results` entries in extapi, copying display fields and four house totals without voter emails; archive pages never fall back to live scores or overwrite a frozen year, so later voting cannot alter history.
+
+- Access event photos through a year-scoped, session-verified extapi proxy; keep the MinIO API key exclusively on the owner’s server, so public clients cannot obtain bucket-wide credentials.
